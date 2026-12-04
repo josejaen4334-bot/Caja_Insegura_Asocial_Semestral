@@ -1,4 +1,4 @@
-document.addEventListener("DOMContentLoaded", function() {
+document.addEventListener("DOMContentLoaded", function () {
     const loginForm = document.getElementById("formLogin");
     const usuario = document.getElementById("usuario");
     const contrasena = document.getElementById("clave");
@@ -6,37 +6,56 @@ document.addEventListener("DOMContentLoaded", function() {
     const btnIngresar = document.getElementById("btnIngresar");
     const mensaje = document.getElementById("mensaje");
     const errUsuario = document.getElementById("errUsuario");
-    const errCons = document.getElementById("errClave");
+    const errClave = document.getElementById("errClave");
 
     if (!loginForm) return;
 
-    function errores() {
+    // Estar en el login equivale a no tener sesión: se limpia lo guardado antes.
+    localStorage.removeItem("token");
+    localStorage.removeItem("usuario");
+    localStorage.removeItem("rol");
+
+    // Rutas relativas a index.html (raíz del proyecto), según los HTML existentes.
+    // Paciente no tiene portal todavía: cuando exista su carpeta, agrégala aquí.
+    const rutasPorRol = {
+        Admin: "medicos/Resumen.html",
+        Medico: "medicos/Resumen.html"
+    };
+
+    function limpiarErrores() {
         errUsuario.hidden = true;
-        errCons.hidden = true;
+        errClave.hidden = true;
         mensaje.hidden = true;
         mensaje.textContent = "";
     }
 
-    function mostrarAlerta(text) {
-        mensaje.textContent = text;
+    function mostrarAlerta(texto) {
+        mensaje.textContent = texto;
         mensaje.hidden = false;
     }
 
-    usuario.addEventListener("input", function() {
-        if (usuario.value.trim()) {
-            errUsuario.hidden = true;
+    // Solo acepta destinos del mismo sitio (evita redirecciones a páginas externas).
+    function destinoSeguro(url) {
+        if (typeof url !== "string" || !url.trim()) return null;
+        try {
+            const destino = new URL(url, window.location.href);
+            return destino.origin === window.location.origin ? destino.href : null;
+        } catch (e) {
+            return null;
         }
+    }
+
+    usuario.addEventListener("input", function () {
+        if (usuario.value.trim()) errUsuario.hidden = true;
     });
 
-    contrasena.addEventListener("input", function() {
-        if (contrasena.value.trim()) {
-            errCons.hidden = true;
-        }
+    contrasena.addEventListener("input", function () {
+        if (contrasena.value) errClave.hidden = true;
     });
 
-    formLogin.addEventListener("submit", function(event) {
+    loginForm.addEventListener("submit", async function (event) {
         event.preventDefault();
-        errores();
+        limpiarErrores();
 
         const user = usuario.value.trim();
         const contra = contrasena.value;
@@ -50,57 +69,64 @@ document.addEventListener("DOMContentLoaded", function() {
         }
 
         if (!contra) {
-            errCons.hidden = false;
+            errClave.hidden = false;
             valido = false;
         }
 
         if (!valido) {
+            (user ? contrasena : usuario).focus();
             return;
         }
 
         btnIngresar.disabled = true;
         btnIngresar.textContent = "Ingresando...";
 
-        fetch("/api/auth/login", {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json"
-            },
-            body: JSON.stringify({ usuario: user, contrasena: contra, rol })
-        })
-        .then(async function(response) {
-            const data = await response.json().catch(function() {
+        let redirigiendo = false;
+
+        try {
+            const response = await fetch("/api/auth/login", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ usuario: user, contrasena: contra, rol: rol })
+            });
+
+            const data = await response.json().catch(function () {
                 return {};
             });
 
             if (!response.ok) {
-                throw new Error(data.mensaje || data.message || "El usuario, contraseña o rol son incorrectos.");
+                throw new Error(
+                    data.mensaje || data.message || "El usuario, contraseña o rol son incorrectos."
+                );
             }
 
-            if (data.token) {
-                localStorage.setItem("token", data.token);
+            const destino =
+                destinoSeguro(data.redirectUrl || data.redictUrl) ||
+                destinoSeguro(rutasPorRol[rol]);
+
+            if (!destino) {
+                throw new Error("El portal para el rol " + rol + " aún no está disponible.");
             }
 
-            const destino = data.redirectUrl || data.redictUrl;
-            if (destino) {
-                window.location.href = destino;
-                return;
+            if (data.token) localStorage.setItem("token", data.token);
+            localStorage.setItem("usuario", user);
+            localStorage.setItem("rol", rol);
+
+            redirigiendo = true;
+            window.location.href = destino;
+        } catch (error) {
+            const sinConexion = error instanceof TypeError;
+            mostrarAlerta(
+                sinConexion
+                    ? "No se pudo conectar con el servidor. Intenta de nuevo."
+                    : error.message || "No se pudo iniciar sesión."
+            );
+        } finally {
+            // Si ya se está redirigiendo, el botón queda bloqueado para evitar doble envío.
+            if (!redirigiendo) {
+                btnIngresar.disabled = false;
+                btnIngresar.textContent = "Ingresar";
             }
-
-            const rutasPorRol = {
-                Admin: "/admin/AdminPrincipal.html",
-                Medico: "/medico/MedicoPrincipal.html",
-                Paciente: "/paciente/PacientePrincipal.html"
-            };
-
-            window.location.href = rutasPorRol[rol] || "/admin/AdminPrincipal.html";
-        })
-        .catch(function(error) {
-            mostrarAlerta(error.message || "No se pudo iniciar sesión.");
-        })
-        .finally(function() {
-            btnIngresar.disabled = false;
-            btnIngresar.textContent = "Ingresar";
-        });
+        }
     });
 });

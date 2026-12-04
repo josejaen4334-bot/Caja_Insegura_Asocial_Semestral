@@ -843,3 +843,125 @@ td:first-child {
 .stat small:empty {
     display: none
 }
+
+/* Ventanas, avisos, detalle e impresión */
+.btn.sec {
+    background: var(--surface);
+    color: var(--ink);
+    border: 1px solid var(--line)
+}
+
+.btn.sec:hover {
+    background: var(--tint-2)
+}
+
+.btn:disabled {
+    opacity: .6;
+    cursor: default
+}
+
+.enlace {
+    color: var(--green);
+    font-weight: 600
+}
+
+.modal-bg {
+    position: fixed;
+    inset: 0;
+    background: rgba(28, 42, 36, .45);
+    display: grid;
+    place-items: center;
+    padding: 20px;
+    z-index: 50
+}
+
+.modal {
+    width: 100%;
+    max-width: 560px;
+    max-height: 90vh;
+    overflow: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 18px
+}
+
+.modal h2 {
+    font-size: 20px
+}
+
+.modal-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px
+}
+
+.form-error {
+    color: var(--off-t);
+    background: var(--off);
+    border-radius: 10px;
+    padding: 10px 12px;
+    font-size: 14px
+}
+
+.toast {
+    position: fixed;
+    right: 24px;
+    bottom: 24px;
+    background: var(--green);
+    color: #fff;
+    padding: 12px 18px;
+    border-radius: 10px;
+    font-size: 14px;
+    z-index: 60;
+    box-shadow: 0 6px 20px rgba(28, 42, 36, .25)
+}
+
+.perfil {
+    display: flex;
+    align-items: center;
+    gap: 16px
+}
+
+.datos {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 12px 28px
+}
+
+.datos dt {
+    color: var(--muted);
+    font-size: 14px
+}
+
+.datos dd {
+    margin: 0;
+    font-weight: 600
+}
+
+.acciones {
+    display: flex;
+    align-items: center;
+    gap: 12px
+}
+
+.role small {
+    font-weight: 400
+}
+
+@media print {
+
+    .sidebar,
+    .top-actions,
+    .filters,
+    .toast {
+        display: none !important
+    }
+
+    .app {
+        display: block
+    }
+
+    .main {
+        padding: 0
+    }
+}

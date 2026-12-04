@@ -13,7 +13,7 @@ body {
 
 /* Imagen de fondo a pantalla completa */
 .login-bg {
-  background: url(/img/fondo-login-clinica.jpg);
+  background: url(../img/fondo-login-clinica.jpg);
 }
 
 /* Tarjeta translúcida centrada */
