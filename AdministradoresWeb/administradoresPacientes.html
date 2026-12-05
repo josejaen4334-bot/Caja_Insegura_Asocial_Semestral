@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="es" data-roles="Admin">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pacientes | Administradores | Clínica CIA</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="../css/medicosCSS/icons.css">
+    <link rel="stylesheet" href="../css/adminstradoresCSS/style.css">
+    <script src="../js/guard.js"></script>
+    <script src="../js/administradores.js" defer></script>
+</head>
+<body data-page="pacientes">
+    <aside class="barra-lateral">
+        <div class="logo">
+            <img id="logoClinica" src="../img/LOGO_SEMESTRAL.jpeg" alt="Logo de la clínica" width="48" height="48">
+            <span class="logo-titulo">Clínica CIA</span>
+        </div>
+        <nav class="menu" aria-label="Menú principal">
+            <ul>
+                <li><a href="administradores.html">Resumen</a></li>
+                <li><a href="administradoresCitas.html">Citas</a></li>
+                <li><a href="administradoresPacientes.html" class="activo" aria-current="page">Pacientes</a></li>
+                <li><a href="administradoresMedicos.html">Médicos</a></li>
+                <li><a href="administradoresConsultas.html">Consultas</a></li>
+                <li><a href="administradoresEmpleados.html">Empleados</a></li>
+                <li><a href="administradoresFacturacion.html">Facturación</a></li>
+                <li><a href="administradoresReportes.html">Reportes</a></li>
+                <li class="cerrar-sesion"><a href="../index.html" data-logout>Cerrar sesión</a></li>
+            </ul>
+        </nav>
+    </aside>
+
+    <main class="main-content">
+        <nav class="breadcrumb" aria-label="Ruta de navegación">
+            <p>Administración / <span>Pacientes</span></p>
+        </nav>
+
+        <header class="top">
+            <div>
+                <time id="fechaActual" datetime="2026-12-05">SÁBADO, 5 DE DICIEMBRE DE 2026</time>
+                <h1 id="subtitulo">Pacientes</h1>
+                <p>Consulta los registros de pacientes de Clínica CIA</p>
+            </div>
+            <button type="button" class="btn" id="btnNuevo">Nuevo paciente</button>
+        </header>
+
+        <section class="panel agenda-section">
+            <div class="agenda-header">
+                <h2>Listado de pacientes</h2>
+                <p id="cantidadRegistradosAgenda"></p>
+                <div class="agenda-acciones">
+                    <label class="search">
+                        <span class="i i-search" aria-hidden="true"></span>
+                        <input type="search" placeholder="Buscar registros..." aria-label="Buscar">
+                    </label>
+                </div>
+            </div>
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Nombre</th>
+                            <th>Cédula</th>
+                            <th>Teléfono</th>
+                            <th>Correo</th>
+                            <th>Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tablaAgendaBody"></tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+</body>
+</html>

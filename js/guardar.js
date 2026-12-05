@@ -1,14 +1,7 @@
-/*
- * guard.js — se carga en el <head> de cada página de medicos/.
- * - Exige sesión (la que guarda login.js) y si no hay, vuelve al login.
- * - Restringe páginas por rol con <html data-roles="Admin"> (por defecto: Admin y Medico).
- * - Pone el rol/usuario en la barra lateral y oculta "Administración" a quien no es Admin.
- * - Cierra sesión con cualquier enlace [data-logout].
- * - Expone window.APP.api() para llamar a la API con el token.
- *
- * Nota: esto solo controla lo que se ve en el navegador. La seguridad real
- * (permisos por rol) debe validarla el servidor en cada endpoint.
- */
+/* guard.js en <head> de medicos/: exige sesión (si no, al login), valida <html data-roles>
+ * (por defecto Admin, Medico), pinta usuario/rol en sidebar, oculta Administración si no
+ * es Admin, enlaza [data-logout] y expone window.APP.api() con token. El control de acceso
+ * real va en el backend. */
 (function () {
     "use strict";
 

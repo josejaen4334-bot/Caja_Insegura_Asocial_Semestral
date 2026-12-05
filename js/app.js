@@ -1,19 +1,12 @@
-/*
- * app.js — lógica de las páginas de medicos/ (se carga al final del <body>).
- * Cada página declara <body data-page="..."> y aquí se decide qué hacer.
- * Todo el texto que viene de la API se inserta con textContent (nunca innerHTML).
- *
- * Endpoints esperados (relativos a APP.API_BASE, JSON, camelCase):
- *   GET/POST /pacientes     { nombre, cedula, telefono, correo, fechaNacimiento }
- *   GET/POST /citas         { fecha(yyyy-MM-dd), hora, paciente, medico, motivo, estado }
- *   GET/POST /consultas     { paciente, motivo, estado, hora }
- *   GET/POST /expedientes   { id, numeroExpediente, nombrePaciente, fechaCreacion, medicoResponsable, estado }
- *   GET /expedientes/{id}
- *   GET/POST /medicos       { nombre, especialidad, correo, telefono }
- *   GET/POST /empleados     { nombre, cargo, correo, telefono }
- *   GET/POST /facturas      { numero, paciente, concepto, monto, estado }
- * Cada GET puede devolver un arreglo o { items | data | resultados: [...] }.
- */
+/* app.js al final del <body> en medicos/: despacha por <body data-page> y usa
+ * textContent (nunca innerHTML) para datos de la API. Endpoints (APP.API_BASE,
+ * JSON camelCase): GET/POST /pacientes { nombre, cedula, telefono, correo,
+ * fechaNacimiento }, /citas { fecha(yyyy-MM-dd), hora, paciente, medico, motivo,
+ * estado }, /consultas { paciente, motivo, estado, hora }, /expedientes { id,
+ * numeroExpediente, nombrePaciente, fechaCreacion, medicoResponsable, estado } y
+ * GET /expedientes/{id}, /medicos { nombre, especialidad, correo, telefono },
+ * /empleados { nombre, cargo, correo, telefono }, /facturas { numero, paciente,
+ * concepto, monto, estado }. GET acepta array o { items | data | resultados }. */
 (function () {
     "use strict";
 
@@ -22,7 +15,7 @@
 
     var pagina = document.body.getAttribute("data-page");
 
-    // ---------- utilidades ----------
+    //utilidades
     function h(tag, props, hijos) {
         var n = document.createElement(tag);
         Object.keys(props || {}).forEach(function (k) {
@@ -100,7 +93,7 @@
         return APP.api(ruta).then(lista).catch(function () { return null; });
     }
 
-    // ---------- ventana modal con formulario ----------
+    //ventana modal con formulario
     function abrirModal(cfg) {
         var previo = document.activeElement;
         var error = h("p", { class: "form-error", role: "alert", hidden: true });
@@ -169,7 +162,7 @@
                     inputs[c.key].focus();
                     return;
                 }
-                datos[c.key] = c.type === "number" && v !== "" ? Number(v) : v;
+                if (v !== "") datos[c.key] = c.type === "number" ? Number(v) : v;
             }
 
             guardar.disabled = true;
@@ -187,7 +180,7 @@
         if (primero) primero.focus();
     }
 
-    // ---------- páginas con tabla + "nuevo" ----------
+    //páginas con tabla + nuevo
     var LISTAS = {
         pacientes: {
             ruta: "/pacientes",
@@ -246,8 +239,10 @@
             campos: [
                 { key: "paciente", label: "Paciente", required: true },
                 { key: "motivo", label: "Motivo de la consulta" },
+                { key: "hora", label: "Hora", type: "time" },
                 { key: "estado", label: "Estado", opciones: ["En espera", "En curso", "Finalizada"] }
             ],
+            extra: function () { return { fecha: hoyISO() }; },
             tituloNuevo: "Iniciar consulta",
             guardar: "Iniciar",
             exito: "Consulta registrada.",
@@ -273,13 +268,14 @@
             filtros: [
                 { label: "Todos" },
                 { label: "Activos", re: /^activ/i },
+                { label: "Pendientes", re: /^pendient/i },
                 { label: "Inactivos", re: /^inactiv/i }
             ],
             filtroClave: "estado",
             campos: [
                 { key: "nombrePaciente", label: "Paciente", required: true },
                 { key: "medicoResponsable", label: "Médico responsable", required: true },
-                { key: "estado", label: "Estado", opciones: ["Activo", "Inactivo"] }
+                { key: "estado", label: "Estado", opciones: ["Activo", "Pendiente", "Inactivo"] }
             ],
             tituloNuevo: "Nuevo expediente",
             exito: "Expediente creado.",
@@ -485,7 +481,8 @@
                     guardar: cfg.guardar,
                     campos: cfg.campos,
                     alGuardar: function (datos) {
-                        return APP.api(cfg.ruta, { method: "POST", body: datos }).then(function () {
+                        var cuerpo = Object.assign({}, cfg.extra ? cfg.extra() : {}, datos);
+                        return APP.api(cfg.ruta, { method: "POST", body: cuerpo }).then(function () {
                             APP.toast(cfg.exito);
                             recargar();
                         });
@@ -497,7 +494,7 @@
         recargar();
     }
 
-    // ---------- Resumen ----------
+    //Resumen
     function iniciarResumen() {
         var hoy = hoyISO();
         var fecha = mayus(new Date().toLocaleDateString("es-PA", { weekday: "long", day: "numeric", month: "long" }));
@@ -544,7 +541,7 @@
         });
     }
 
-    // ---------- Reportes ----------
+    //Reportes
     function iniciarReportes() {
         var mes = hoyISO().slice(0, 7);
         Promise.all([cargar("/consultas"), cargar("/pacientes"), cargar("/citas")]).then(function (r) {
@@ -591,7 +588,7 @@
         if (exp) exp.addEventListener("click", function () { window.print(); });
     }
 
-    // ---------- Configuración ----------
+    //Configuración
     function iniciarConfiguracion() {
         var s = APP.session() || {};
         var u = document.getElementById("cfgSesion");
@@ -617,7 +614,7 @@
         }
     }
 
-    // ---------- Detalle de expediente ----------
+    //Detalle de expediente
     function iniciarExpediente() {
         var cont = document.getElementById("detalle");
         var id = new URLSearchParams(window.location.search).get("id");
@@ -661,18 +658,18 @@
         });
     }
 
-    // ---------- búsqueda global (páginas sin tabla) ----------
+    //búsqueda global (páginas sin tabla)
     function busquedaGlobal() {
         var b = document.querySelector("[data-busqueda-global]");
         if (!b) return;
         b.addEventListener("keydown", function (e) {
             if (e.key === "Enter" && b.value.trim()) {
-                window.location.href = "MedicosPacientes.html?q=" + encodeURIComponent(b.value.trim());
+                window.location.href = "Pacientes.html?q=" + encodeURIComponent(b.value.trim());
             }
         });
     }
 
-    // ---------- arranque ----------
+    //arranque
     function arrancar() {
         busquedaGlobal();
         if (LISTAS[pagina]) iniciarLista(LISTAS[pagina]);
@@ -684,4 +681,4 @@
 
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", arrancar);
     else arrancar();
-})();
+})();

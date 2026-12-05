@@ -11,15 +11,22 @@ document.addEventListener("DOMContentLoaded", function () {
     if (!loginForm) return;
 
     // Estar en el login equivale a no tener sesión: se limpia lo guardado antes.
-    localStorage.removeItem("token");
-    localStorage.removeItem("usuario");
-    localStorage.removeItem("rol");
+    // (localStorage puede lanzar error en modo privado o con el almacenamiento bloqueado.)
+    function guardar(clave, valor) {
+        try { localStorage.setItem(clave, valor); } catch (e) { /* sin almacenamiento */ }
+    }
 
-    // Rutas relativas a index.html (raíz del proyecto), según los HTML existentes.
+    try {
+        localStorage.removeItem("token");
+        localStorage.removeItem("usuario");
+        localStorage.removeItem("rol");
+    } catch (e) { /* sin almacenamiento */ }
+
+    // Rutas relativas a index.html (raíz del proyecto), según las carpetas reales.
     // Paciente no tiene portal todavía: cuando exista su carpeta, agrégala aquí.
     const rutasPorRol = {
-        Admin: "medicos/Resumen.html",
-        Medico: "medicos/Resumen.html"
+        Admin: "AdministradoresWeb/administradores.html",
+        Medico: "medicosWeb/Resumen.html"
     };
 
     function limpiarErrores() {
@@ -108,9 +115,9 @@ document.addEventListener("DOMContentLoaded", function () {
                 throw new Error("El portal para el rol " + rol + " aún no está disponible.");
             }
 
-            if (data.token) localStorage.setItem("token", data.token);
-            localStorage.setItem("usuario", user);
-            localStorage.setItem("rol", rol);
+            if (data.token) guardar("token", data.token);
+            guardar("usuario", user);
+            guardar("rol", rol);
 
             redirigiendo = true;
             window.location.href = destino;
@@ -122,11 +129,11 @@ document.addEventListener("DOMContentLoaded", function () {
                     : error.message || "No se pudo iniciar sesión."
             );
         } finally {
-            // Si ya se está redirigiendo, el botón queda bloqueado para evitar doble envío.
+            // Si ya se está redirigiendo, el botón queda bloqueado para evitar un doble envío
             if (!redirigiendo) {
                 btnIngresar.disabled = false;
                 btnIngresar.textContent = "Ingresar";
             }
         }
     });
-});
+});
