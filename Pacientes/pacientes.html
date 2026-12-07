@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Clínica CIA · Portal de pacientes</title>
+    <link rel="stylesheet" href="../css/pacientesCSS/pacientes.css" />
+    <script src="../js/pacientes.js" defer></script>
+  </head>
+  <body class="page">
+    <header class="site-header">
+      <div class="container header-inner">
+        <div class="brand">
+          <span class="brand-icon" aria-hidden="true">+</span>
+          <div>
+            <p class="brand-title">Clínica CIA</p>
+            <p class="brand-subtitle">Portal de pacientes</p>
+          </div>
+        </div>
+        <a href="../index.html" class="btn btn-primary">Entrar a mi portal →</a>
+      </div>
+    </header>
+
+    <main class="container main-content">
+      <section class="hero" aria-labelledby="hero-title">
+        <p class="hero-kicker">PORTAL DE PACIENTES</p>
+        <h1 id="hero-title" class="hero-title">Gestiona tus citas y consultas</h1>
+        <p class="hero-copy">Inicia sesión para agendar y consultar tus citas y consultas desde tu celular, tablet o computadora.</p>
+        <button type="button" class="btn btn-accent hero-cta" data-open-mode="appointment">
+          Entrar para agendar mi cita →
+        </button>
+      </section>
+
+      <section class="services-section" aria-labelledby="services">
+        <h2 id="services" class="section-title">¿Qué necesitas hacer?</h2>
+        <div class="services-grid">
+          <article class="card">
+            <h3 class="card-title">Agendar una cita</h3>
+            <p class="card-description">Elige médico, fecha y hora desde tu portal.</p>
+            <button type="button" class="btn btn-soft card-button" data-open-mode="appointment">
+              Agendar cita →
+            </button>
+          </article>
+
+          <article class="card">
+            <h3 class="card-title">Mis consultas</h3>
+            <p class="card-description">Revisa el diagnóstico y tratamiento de tus consultas.</p>
+            <button type="button" class="btn btn-soft card-button" data-open-mode="question">
+              Ver mis consultas →
+            </button>
+          </article>
+
+          <article class="card">
+            <h3 class="card-title">Gestionar mis citas</h3>
+            <p class="card-description">Cancela una cita programada cuando lo necesites.</p>
+            <button type="button" class="btn btn-soft card-button" data-open-mode="manage">
+              Mis citas →
+            </button>
+          </article>
+        </div>
+      </section>
+
+      <section id="ayuda" class="info-box">
+        <h2 class="info-title">Cómo funciona</h2>
+        <p class="info-copy">
+          Entra con tu usuario y contraseña de paciente. Verás únicamente tus propias citas y consultas. Este portal no atiende urgencias.
+        </p>
+      </section>
+
+      <footer class="site-footer">CLÍNICA CIA · Portal de pacientes</footer>
+    </main>
+  </body>
+</html>

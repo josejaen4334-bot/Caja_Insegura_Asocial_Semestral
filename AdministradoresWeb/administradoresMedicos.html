@@ -27,6 +27,7 @@
                 <li><a href="administradoresEmpleados.html">Empleados</a></li>
                 <li><a href="administradoresFacturacion.html">Facturación</a></li>
                 <li><a href="administradoresReportes.html">Reportes</a></li>
+                <li><a href="administradoresBitacora.html">Bitácora</a></li>
                 <li class="cerrar-sesion"><a href="../index.html" data-logout>Cerrar sesión</a></li>
             </ul>
         </nav>
@@ -55,6 +56,11 @@
                         <span class="i i-search" aria-hidden="true"></span>
                         <input type="search" placeholder="Buscar registros..." aria-label="Buscar">
                     </label>
+                    <select id="filtroEstado" class="select-estado" aria-label="Filtrar por estado">
+                        <option value="">Todos los estados</option>
+                        <option value="Activo">Activo</option>
+                        <option value="Inactivo">Inactivo</option>
+                    </select>
                 </div>
             </div>
             <div class="table-container">
@@ -65,6 +71,7 @@
                             <th>Especialidad</th>
                             <th>Correo</th>
                             <th>Teléfono</th>
+                            <th>Estado</th>
                             <th>Acciones</th>
                         </tr>
                     </thead>

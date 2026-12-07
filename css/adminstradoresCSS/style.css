@@ -292,3 +292,24 @@ td { font-size: 13px; padding: 12px; border-bottom: 1px solid #EBF2F1; }
   aside, .agenda-acciones, .btn, .btn-editar, .toast { display: none !important; }
   body { display: block; background: #FFFFFF; }
 }
+
+/* ---- Validación y acciones ---- */
+input[aria-invalid="true"],
+select[aria-invalid="true"] { border-color: #B91C1C !important; }
+.sin-id { color: #5C7678; }
+.btn-editar { cursor: pointer; }
+.celda-acciones { display: inline-flex; align-items: center; gap: 6px; }
+.btn-eliminar { margin-left: 0 !important; }
+.notif-wrap .icon-btn { background: #FFFFFF; }
+
+/* ---- Móvil: el menú pasa a ser una franja horizontal deslizable ---- */
+@media (max-width: 900px) {
+  aside { padding: 10px 12px; gap: 8px; }
+  aside .logo { border-bottom: 0; padding: 0 4px; }
+  aside .menu ul { flex-direction: row; overflow-x: auto; gap: 4px; padding-bottom: 4px; }
+  aside .menu a { white-space: nowrap; }
+  .cerrar-sesion { margin: 0; padding: 0; border-top: 0; }
+  header { flex-wrap: wrap; }
+  .agenda-acciones .btn, .agenda-acciones select { flex: 1; }
+  .toast { left: 16px; right: 16px; }
+}
