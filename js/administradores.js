@@ -1,229 +1,49 @@
-/* administradores.js: portal de administradores (AdministradoresWeb/). Se carga con defer
- * DESPUÉS de guard.js (que expone window.APP, exige rol Admin por <html data-roles="Admin">
- * y enlaza [data-logout]). Despacha por <body data-page> y usa textContent (nunca
- * innerHTML) para los datos de la API. Endpoints (APP.API_BASE, JSON camelCase), los
- * mismos que usa js/app.js: GET/POST /pacientes, /citas, /consultas, /medicos,
- * /empleados y /facturas. GET acepta array o { items | data | resultados }.
- * Editar usa PUT {ruta}/{id} y solo aparece en filas que traen "id": el backend debe
- * exponer ese PUT. Las columnas de cada tabla deben coincidir con los <th> del HTML. */
-(function () {
+/* administradores.js: portal de administradores. Va después de guard.js y despacha según <body data-page>.
+ * Usa la API real (ver LEEME_API.md); guard.js adapta los nombres (id, fecha, hora, nombreCompleto).
+ * Las columnas de cada tabla coinciden con los <th> del HTML. */
+document.addEventListener("DOMContentLoaded", function () {
     "use strict";
 
     var APP = window.APP;
     if (!APP) return;
 
     // Si guard.js ya está redirigiendo (sin sesión o sin rol Admin), no hay nada que pintar.
-    var sesion = APP.session();
+    var sesion = APP.obtenerSesion();
     if (!sesion || sesion.rol !== "Admin") return;
 
     var pagina = document.body.getAttribute("data-page");
 
-    // ---------- utilidades ----------
-    function h(tag, props, hijos) {
-        var n = document.createElement(tag);
-        Object.keys(props || {}).forEach(function (k) {
-            var v = props[k];
-            if (v === false || v == null) return;
-            if (k === "text") n.textContent = v;
-            else if (k === "class") n.className = v;
-            else if (k.indexOf("on") === 0) n.addEventListener(k.slice(2), v);
-            else n.setAttribute(k, v === true ? "" : v);
-        });
-        (hijos || []).forEach(function (c) {
-            if (c == null) return;
-            n.appendChild(typeof c === "string" ? document.createTextNode(c) : c);
-        });
-        return n;
+    // ---------- utilidades (compartidas en guard.js) ----------
+    var rellenarConCero = APP.rellenarConCero;
+    var crearElemento = APP.crearElemento, extraerLista = APP.extraerLista, fechaDeHoyISO = APP.fechaDeHoyISO, convertirTextoAFecha = APP.convertirTextoAFecha;
+    var formatearFecha = APP.formatearFecha, formatearHora = APP.formatearHora, formatearFechaHora = APP.formatearFechaHora;
+    var formatearDinero = APP.formatearDinero, normalizarTexto = APP.normalizarTexto, obtenerClaseDeEstado = APP.obtenerClaseDeEstado;
+
+    // Pide una lista a la API; si falla devuelve null y la página sigue funcionando.
+    function cargarListaOpcional(ruta) {
+        return APP.llamarApi(ruta).then(extraerLista).catch(function () { return null; });
     }
 
-    function lista(r) {
-        if (Array.isArray(r)) return r;
-        if (r && typeof r === "object") return r.items || r.data || r.resultados || [];
-        return [];
+    // Devuelve solo la parte yyyy-MM-dd de la fecha de un registro.
+    function obtenerFechaDeRegistro(c) { return String(c.fecha || "").slice(0, 10); }
+
+    // Devuelve las clases CSS de la etiqueta según el estado.
+    function obtenerClasesDeEtiquetaEstado(t) {
+        return "badge " + { ok: "badge-confirmada", wait: "badge-pendiente", off: "badge-cancelada" }[obtenerClaseDeEstado(t)];
     }
 
-    // Carga de apoyo: si falla devuelve null y la página sigue funcionando.
-    function cargar(ruta) {
-        return APP.api(ruta).then(lista).catch(function () { return null; });
-    }
-
-    function pad(n) { return (n < 10 ? "0" : "") + n; }
-
-    function hoyISO() {
-        var d = new Date();
-        return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
-    }
-
-    function soloFecha(v) {
-        var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(v || ""));
-        return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null;
-    }
-
-    function fmtFecha(v) {
-        var d = soloFecha(v);
-        return d ? pad(d.getDate()) + "/" + pad(d.getMonth() + 1) + "/" + d.getFullYear() : v == null ? "" : String(v);
-    }
-
-    function fmtHora(v) {
-        var s = v == null ? "" : String(v);
-        return /^\d{2}:\d{2}/.test(s) ? s.slice(0, 5) : s;
-    }
-
-    function fmtDinero(v) {
-        var n = Number(v);
-        return isFinite(n) && v !== "" && v != null
-            ? "$" + n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-            : "";
-    }
-
-    function norm(t) { return String(t == null ? "" : t).trim().toLowerCase(); }
-
-    function fechaDe(c) { return String(c.fecha || "").slice(0, 10); }
-
-    function unicos(arr) {
-        return arr.filter(function (v, i) { return v && arr.indexOf(v) === i; });
-    }
-
-    function nombres(filas) {
-        return unicos((filas || []).map(function (f) { return f.nombre; }));
-    }
-
-    // Estados -> color (misma lógica que el portal de médicos).
-    function claseEstado(t) {
-        t = String(t || "");
-        if (/^(activ|finaliz|pagad|confirmad|completad)/i.test(t)) return "ok";
-        if (/^(inactiv|anulad|cancelad|vencid)/i.test(t)) return "off";
-        return "wait";
-    }
-
-    function clasesBadge(t) {
-        return "badge " + { ok: "badge-confirmada", wait: "badge-pendiente", off: "badge-cancelada" }[claseEstado(t)];
-    }
-
-    // Agrupa los estados de una cita en los tres del filtro: Confirmada, Pendiente, Cancelada.
-    function grupoCita(t) {
-        t = String(t || "");
-        if (/^(confirmad|completad|finaliz)/i.test(t)) return "Confirmada";
-        if (/^(cancelad|anulad)/i.test(t)) return "Cancelada";
-        return "Pendiente";
-    }
-
-    function ponerFecha() {
+    // Escribe la fecha de hoy en el encabezado de la página.
+    function mostrarFechaDeHoyEnCabecera() {
         var t = document.getElementById("fechaActual");
         if (!t) return;
         t.textContent = new Date().toLocaleDateString("es-PA", { weekday: "long", day: "numeric", month: "long", year: "numeric" }).toUpperCase();
-        t.setAttribute("datetime", hoyISO());
+        t.setAttribute("datetime", fechaDeHoyISO());
     }
 
-    // ---------- ventana modal con formulario (crear y editar) ----------
-    function abrirModal(cfg) {
-        var previo = document.activeElement;
-        var error = h("p", { class: "form-error", role: "alert", hidden: true });
-        var valores = cfg.valores || {};
-        var inputs = {};
-        var datalists = [];
+    var abrirModal = APP.abrirFormularioModal;
 
-        var campos = cfg.campos.map(function (c) {
-            var control;
-            var actual = valores[c.key] == null ? "" : String(valores[c.key]);
-            if (c.type === "date") actual = actual.slice(0, 10);
-            if (c.type === "time") actual = actual.slice(0, 5);
-
-            if (c.opciones) {
-                var ops = c.opciones.slice();
-                if (actual && ops.indexOf(actual) === -1) ops.push(actual);
-                control = h("select", { id: "f_" + c.key }, ops.map(function (o) {
-                    return h("option", { value: o, text: o });
-                }));
-            } else {
-                var conLista = c.sugerencias && c.sugerencias.length;
-                control = h("input", {
-                    id: "f_" + c.key,
-                    type: c.type || "text",
-                    step: c.type === "number" ? "0.01" : false,
-                    min: c.type === "number" ? "0" : false,
-                    list: conLista ? "dl_" + c.key : false,
-                    autocomplete: "off"
-                });
-                if (conLista) {
-                    datalists.push(h("datalist", { id: "dl_" + c.key }, c.sugerencias.map(function (o) {
-                        return h("option", { value: o });
-                    })));
-                }
-            }
-            control.value = actual;
-            inputs[c.key] = control;
-            return h("label", { class: "field", for: "f_" + c.key }, [
-                h("span", { text: c.label + (c.required ? " *" : "") }),
-                control
-            ]);
-        });
-
-        var guardar = h("button", { class: "btn", type: "submit", text: cfg.guardar || "Guardar" });
-        var cancelar = h("button", { class: "btn sec", type: "button", text: "Cancelar" });
-        var form = h("form", { class: "modal", novalidate: true }, [
-            h("h2", { text: cfg.titulo }),
-            h("div", { class: "fgrid" }, campos),
-            error,
-            h("div", { class: "modal-actions" }, [cancelar, guardar])
-        ].concat(datalists));
-        var fondo = h("div", { class: "modal-bg", role: "dialog", "aria-modal": "true", "aria-label": cfg.titulo }, [form]);
-
-        function cerrar() {
-            document.removeEventListener("keydown", alTeclear);
-            fondo.remove();
-            if (previo && previo.focus) previo.focus();
-        }
-        function alTeclear(e) { if (e.key === "Escape") cerrar(); }
-
-        function fallo(texto, input) {
-            error.textContent = texto;
-            error.hidden = false;
-            input.focus();
-        }
-
-        cancelar.addEventListener("click", cerrar);
-        fondo.addEventListener("mousedown", function (e) { if (e.target === fondo) cerrar(); });
-        document.addEventListener("keydown", alTeclear);
-
-        form.addEventListener("submit", function (e) {
-            e.preventDefault();
-            error.hidden = true;
-
-            var datos = {};
-            for (var i = 0; i < cfg.campos.length; i++) {
-                var c = cfg.campos[i];
-                var v = inputs[c.key].value.trim();
-                if (c.required && !v) return fallo("Completa el campo «" + c.label + "».", inputs[c.key]);
-                if (v && c.type === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) {
-                    return fallo("El correo no tiene un formato válido.", inputs[c.key]);
-                }
-                if (v && c.type === "number" && !isFinite(Number(v))) {
-                    return fallo("«" + c.label + "» debe ser un número.", inputs[c.key]);
-                }
-                // Vacío: se omite al crear (un "" rompe fechas en el backend) y va como null al editar.
-                if (v !== "") datos[c.key] = c.type === "number" ? Number(v) : v;
-                else if (cfg.enBlanco !== undefined) datos[c.key] = cfg.enBlanco;
-            }
-
-            guardar.disabled = true;
-            guardar.textContent = "Guardando...";
-            Promise.resolve(cfg.alGuardar(datos)).then(cerrar, function (err) {
-                error.textContent = err.message || "No se pudo guardar.";
-                error.hidden = false;
-                guardar.disabled = false;
-                guardar.textContent = cfg.guardar || "Guardar";
-            });
-        });
-
-        document.body.appendChild(fondo);
-        var primero = form.querySelector("input,select");
-        if (primero) primero.focus();
-    }
-
-    // ---------- tabla con búsqueda y filtro por estado ----------
-    // Rellena <tbody id="tablaAgendaBody">; las cabeceras salen del HTML.
-    function crearTabla(cfg) {
+    // Crea la tabla con búsqueda, filtro por estado, contador y acciones por fila.
+    function crearTablaDeRegistros(cfg) {
         var cuerpo = document.getElementById("tablaAgendaBody");
         if (!cuerpo) return null;
         var buscador = document.querySelector(".agenda-acciones input[type=search]");
@@ -238,49 +58,57 @@
 
         var colEstado = cfg.columnas.filter(function (c) { return c.tipo === "estado"; })[0];
 
-        function estadoDe(f) {
+        // Devuelve el estado de una fila (o el valor por defecto de la columna).
+        function obtenerEstadoDeFila(f) {
             var v = f.estado;
             return v == null || v === "" ? (colEstado && colEstado.porDefecto) || "" : String(v);
         }
 
-        function texto(f, c) {
+        // Devuelve el texto de una celda formateado según el tipo (fecha, hora, dinero...).
+        function obtenerTextoDeCelda(f, c) {
             if (c.calc) return c.calc(f, cfg.ctx || {});
             var v = f[c.key];
             if ((v == null || v === "") && c.porDefecto) v = c.porDefecto;
-            if (c.tipo === "fecha") return fmtFecha(v);
-            if (c.tipo === "hora") return fmtHora(v);
-            if (c.tipo === "dinero") return fmtDinero(v);
+            if (c.tipo === "fecha") return formatearFecha(v);
+            if (c.tipo === "hora") return formatearHora(v);
+            if (c.tipo === "fechahora") return formatearFechaHora(v);
+            if (c.tipo === "dinero") return formatearDinero(v);
             return v == null ? "" : String(v);
         }
 
-        function coincide(f, estado) {
-            return cfg.grupoEstado ? cfg.grupoEstado(estadoDe(f)) === estado : norm(estadoDe(f)) === norm(estado);
+        // Indica si la fila tiene el estado elegido en el filtro.
+        function coincideConEstadoElegido(f, estado) {
+            return normalizarTexto(obtenerEstadoDeFila(f)) === normalizarTexto(estado);
         }
 
-        function visibles() {
-            var t = buscador ? norm(buscador.value) : "";
+        // Aplica la búsqueda y el filtro de estado a las filas cargadas.
+        function obtenerFilasVisibles() {
+            var t = buscador ? normalizarTexto(buscador.value) : "";
             var e = selEstado ? selEstado.value : "";
             return filas.filter(function (f) {
-                if (e && !coincide(f, e)) return false;
+                if (e && !coincideConEstadoElegido(f, e)) return false;
                 if (!t) return true;
-                return norm(cfg.columnas.map(function (c) { return texto(f, c); }).join(" ")).indexOf(t) !== -1;
+                return normalizarTexto(cfg.columnas.map(function (c) { return obtenerTextoDeCelda(f, c); }).join(" ")).indexOf(t) !== -1;
             });
         }
 
-        function mensaje(contenido) {
-            cuerpo.appendChild(h("tr", {}, [h("td", { class: "estado-fila", colspan: String(nCols) }, contenido)]));
+        // Muestra un mensaje (cargando, error o vacío) ocupando toda la tabla.
+        function mostrarMensajeEnTabla(contenido) {
+            cuerpo.appendChild(crearElemento("tr", {}, [crearElemento("td", { class: "estado-fila", colspan: String(nCols) }, contenido)]));
         }
 
-        function ponerContador(n, total) {
+        // Muestra cuántos registros se ven de cuántos hay.
+        function mostrarContadorDeRegistros(n, total) {
             if (!contador) return;
             if (vista !== "ok") { contador.textContent = ""; return; }
             var etiqueta = total === 1 ? " registro" : " registros";
             contador.textContent = n === total ? total + etiqueta : n + " de " + total + etiqueta;
         }
 
-        function botonEditar(f) {
-            if (f.id == null || f.id === "") return h("span", { class: "sin-id", text: "—" });
-            return h("button", {
+        // Crea el botón Editar de una fila.
+        function crearBotonEditar(f) {
+            if (f.id == null || f.id === "") return crearElemento("span", { class: "sin-id", text: "—" });
+            return crearElemento("button", {
                 class: "btn-editar",
                 type: "button",
                 text: "Editar",
@@ -288,287 +116,314 @@
             });
         }
 
-        function pintar() {
+        // Crea los botones de acción de una fila (editar y eliminar o dar de baja).
+        function crearAccionesDeFila(f) {
+            if (f.id == null || f.id === "") return crearElemento("span", { class: "sin-id", text: "—" });
+            var cont = crearElemento("span", { class: "celda-acciones" }, [crearBotonEditar(f)]);
+            if (cfg.eliminar) {
+                cont.appendChild(crearElemento("button", {
+                    class: "btn-eliminar",
+                    type: "button",
+                    text: cfg.accion || "Eliminar",
+                    "aria-label": (cfg.accion || "Eliminar") + " registro",
+                    onclick: function () { cfg.eliminar(f); }
+                }));
+            }
+            return cont;
+        }
+
+        // Descarga en CSV las filas que se ven en pantalla.
+        function exportarTablaACSV() {
+            var datos = obtenerFilasVisibles();
+            if (!datos.length) { APP.mostrarAviso("No hay registros para exportar.", true); return; }
+            var enc = [].map.call(tabla.tHead.rows[0].cells, function (c) { return c.textContent; });
+            if (cfg.editar) enc = enc.slice(0, cfg.columnas.length);
+            APP.descargarArchivoCSV(cfg.archivo || "registros", enc, datos.map(function (f) {
+                return cfg.columnas.map(function (c) { return obtenerTextoDeCelda(f, c); });
+            }));
+        }
+
+        // Dibuja la tabla según el estado: cargando, error, vacío o con datos.
+        function pintarFilasDeTabla() {
             cuerpo.textContent = "";
 
-            if (vista === "cargando") { ponerContador(0, 0); mensaje(["Cargando..."]); return; }
+            if (vista === "cargando") { mostrarContadorDeRegistros(0, 0); mostrarMensajeEnTabla(["Cargando..."]); return; }
             if (vista === "error") {
-                ponerContador(0, 0);
-                mensaje([
-                    h("p", { text: (errorCarga && errorCarga.message) || "No se pudo cargar la información." }),
-                    h("button", { class: "btn sec", type: "button", text: "Reintentar", onclick: function () { cfg.recargar(); } })
+                mostrarContadorDeRegistros(0, 0);
+                mostrarMensajeEnTabla([
+                    crearElemento("p", { text: (errorCarga && errorCarga.message) || "No se pudo cargar la información." }),
+                    crearElemento("button", { class: "btn sec", type: "button", text: "Reintentar", onclick: function () { cfg.recargar(); } })
                 ]);
                 return;
             }
-            if (!filas.length) { ponerContador(0, 0); mensaje([cfg.vacio || "No hay registros."]); return; }
+            if (!filas.length) { mostrarContadorDeRegistros(0, 0); mostrarMensajeEnTabla([cfg.vacio || "No hay registros."]); return; }
 
-            var datos = visibles();
-            ponerContador(datos.length, filas.length);
-            if (!datos.length) { mensaje(["Sin resultados. Prueba con otra búsqueda u otro filtro."]); return; }
+            var datos = obtenerFilasVisibles();
+            mostrarContadorDeRegistros(datos.length, filas.length);
+            if (!datos.length) { mostrarMensajeEnTabla(["Sin resultados. Prueba con otra búsqueda u otro filtro."]); return; }
 
             datos.forEach(function (f) {
                 var celdas = cfg.columnas.map(function (c) {
-                    var t = texto(f, c);
-                    if (c.tipo === "estado") return h("td", {}, [h("span", { class: clasesBadge(t), text: t })]);
-                    return h("td", { text: t });
+                    var t = obtenerTextoDeCelda(f, c);
+                    if (c.tipo === "estado") return crearElemento("td", {}, [crearElemento("span", { class: obtenerClasesDeEtiquetaEstado(t), text: t })]);
+                    return crearElemento("td", { text: t });
                 });
-                if (cfg.editar) celdas.push(h("td", {}, [botonEditar(f)]));
-                cuerpo.appendChild(h("tr", {}, celdas));
+                if (cfg.editar) celdas.push(crearElemento("td", {}, [crearAccionesDeFila(f)]));
+                cuerpo.appendChild(crearElemento("tr", {}, celdas));
             });
         }
 
-        if (buscador) buscador.addEventListener("input", function () { if (vista === "ok") pintar(); });
-        if (selEstado) selEstado.addEventListener("change", function () { if (vista === "ok") pintar(); });
+        if (buscador) buscador.addEventListener("input", function () { if (vista === "ok") pintarFilasDeTabla(); });
+        if (selEstado) selEstado.addEventListener("change", function () { if (vista === "ok") pintarFilasDeTabla(); });
 
-        pintar();
+        var zona = document.querySelector(".agenda-acciones");
+        if (zona && cfg.archivo) {
+            zona.appendChild(crearElemento("button", { class: "btn sec", type: "button", text: "Exportar CSV", onclick: exportarTablaACSV }));
+        }
+
+        pintarFilasDeTabla();
 
         return {
-            cargando: function () { vista = "cargando"; pintar(); },
-            poner: function (nuevas) { filas = nuevas || []; vista = "ok"; pintar(); },
-            error: function (err) { errorCarga = err; vista = "error"; pintar(); }
+            cargando: function () { vista = "cargando"; pintarFilasDeTabla(); },
+            poner: function (nuevas) { filas = nuevas || []; vista = "ok"; pintarFilasDeTabla(); },
+            error: function (err) { errorCarga = err; vista = "error"; pintarFilasDeTabla(); }
         };
     }
 
-    // ---------- páginas de listado: citas, pacientes, médicos, consultas, empleados, facturación ----------
+    // ---------- páginas de listado ----------
     var PAGINAS = {
         citas: {
-            ruta: "/citas",
-            singular: "cita",
-            aux: [{ clave: "medicos", ruta: "/medicos" }, { clave: "pacientes", ruta: "/pacientes" }],
+            ruta: "/citas", singular: "cita", archivo: "citas", accion: "Cancelar",
+            confirmarTitulo: "Cancelar cita", confirmarTexto: "La cita quedará como Cancelada. ¿Continuar?", okBaja: "Cita cancelada.",
+            aux: [{ clave: "medicos", ruta: "/medicos" }, { clave: "especialidades", ruta: "/especialidades" }],
             vacio: "No hay citas registradas.",
-            grupoEstado: grupoCita,
             columnas: [
                 { key: "paciente" },
                 { key: "medico" },
-                { calc: function (f, ctx) { return ctx.especialidad[norm(f.medico)] || "—"; } },
+                // Calcula el valor de la columna usando datos de apoyo (especialidades, cargos, médicos).
+                { calc: function (f, ctx) { return ctx.espDeMedico[f.idMedico] || "—"; } },
                 { key: "fecha", tipo: "fecha" },
                 { key: "hora", tipo: "hora" },
                 { key: "estado", tipo: "estado", porDefecto: "Programada" }
             ],
-            campos: function (ctx) {
-                return [
-                    { key: "paciente", label: "Paciente", required: true, sugerencias: nombres(ctx.pacientes) },
-                    { key: "medico", label: "Médico", required: true, sugerencias: nombres(ctx.medicos) },
-                    { key: "fecha", label: "Fecha", type: "date", required: true },
-                    { key: "hora", label: "Hora", type: "time", required: true },
-                    { key: "motivo", label: "Motivo" },
-                    { key: "estado", label: "Estado", opciones: ["Pendiente", "Confirmada", "Cancelada"] }
-                ];
-            },
-            tituloNuevo: "Nueva cita",
-            exito: "Cita agendada."
+            // Campos del formulario de esta página.
+            campos: function (ctx, ed) { return APP.CAMPOS.citas(ed); },
+            tituloNuevo: "Nueva cita", exito: "Cita agendada."
         },
         pacientes: {
-            ruta: "/pacientes",
-            singular: "paciente",
+            ruta: "/pacientes", singular: "paciente", archivo: "pacientes", accion: "Dar de baja",
+            confirmarTitulo: "Dar de baja al paciente", confirmarTexto: "El paciente se desactiva pero se conserva su historial. ¿Continuar?", okBaja: "Paciente dado de baja.",
             vacio: "Aún no hay pacientes registrados.",
-            columnas: [{ key: "nombre" }, { key: "cedula" }, { key: "telefono" }, { key: "correo" }],
-            campos: function () {
-                return [
-                    { key: "nombre", label: "Nombre completo", required: true },
-                    { key: "cedula", label: "Cédula" },
-                    { key: "telefono", label: "Teléfono", type: "tel" },
-                    { key: "correo", label: "Correo", type: "email" },
-                    { key: "fechaNacimiento", label: "Fecha de nacimiento", type: "date" }
-                ];
-            },
-            tituloNuevo: "Nuevo paciente",
-            exito: "Paciente registrado."
+            columnas: [{ key: "nombreCompleto" }, { key: "cedula" }, { key: "telefono" }, { key: "correo" }],
+            // Campos del formulario de esta página.
+            campos: function (ctx, ed) { return APP.CAMPOS.pacientes(ed); },
+            tituloNuevo: "Nuevo paciente", exito: "Paciente registrado."
         },
         medicos: {
-            ruta: "/medicos",
-            singular: "médico",
+            ruta: "/medicos", singular: "médico", archivo: "medicos", accion: "Dar de baja",
+            confirmarTitulo: "Dar de baja al médico", confirmarTexto: "El médico queda como Inactivo. ¿Continuar?", okBaja: "Médico dado de baja.",
+            aux: [{ clave: "especialidades", ruta: "/especialidades" }],
             vacio: "No hay médicos registrados.",
-            columnas: [{ key: "nombre" }, { key: "especialidad" }, { key: "correo" }, { key: "telefono" }],
-            campos: function () {
-                return [
-                    { key: "nombre", label: "Nombre completo", required: true },
-                    { key: "especialidad", label: "Especialidad", required: true },
-                    { key: "correo", label: "Correo", type: "email" },
-                    { key: "telefono", label: "Teléfono", type: "tel" }
-                ];
-            },
-            tituloNuevo: "Nuevo médico",
-            exito: "Médico registrado."
+            columnas: [
+                { key: "nombreCompleto" },
+                // Calcula el valor de la columna usando datos de apoyo (especialidades, cargos, médicos).
+                { calc: function (f, ctx) { return ctx.espNombre[f.idEspecialidad] || String(f.idEspecialidad || "—"); } },
+                { key: "correo" }, { key: "telefono" },
+                { key: "estado", tipo: "estado", porDefecto: "Activo" }
+            ],
+            // Campos del formulario de esta página.
+            campos: function (ctx, ed) { return APP.CAMPOS.medicos(ed); },
+            tituloNuevo: "Nuevo médico", exito: "Médico registrado."
         },
         consultas: {
-            ruta: "/consultas",
-            singular: "consulta",
-            aux: [{ clave: "pacientes", ruta: "/pacientes" }],
+            ruta: "/consultas", singular: "consulta", archivo: "consultas",
             vacio: "No hay consultas registradas.",
-            columnas: [
-                { key: "paciente" },
-                { key: "motivo" },
-                { key: "hora", tipo: "hora" },
-                { key: "estado", tipo: "estado", porDefecto: "En espera" }
-            ],
-            campos: function (ctx) {
-                return [
-                    { key: "paciente", label: "Paciente", required: true, sugerencias: nombres(ctx.pacientes) },
-                    { key: "motivo", label: "Motivo de la consulta" },
-                    { key: "hora", label: "Hora", type: "time" },
-                    { key: "estado", label: "Estado", opciones: ["En espera", "En curso", "Finalizada"] }
-                ];
-            },
-            extra: function () { return { fecha: hoyISO() }; },
-            tituloNuevo: "Nueva consulta",
-            exito: "Consulta registrada."
+            columnas: [{ key: "paciente" }, { key: "medico" }, { key: "fecha", tipo: "fecha" }, { key: "diagnostico" }],
+            // Campos del formulario de esta página.
+            campos: function (ctx, ed) { return APP.CAMPOS.consultas(ed); },
+            tituloNuevo: "Nueva consulta", exito: "Consulta registrada."
         },
         empleados: {
-            ruta: "/empleados",
-            singular: "empleado",
+            ruta: "/empleados", singular: "empleado", archivo: "empleados", accion: "Dar de baja",
+            confirmarTitulo: "Dar de baja al empleado", confirmarTexto: "El empleado queda como Inactivo. ¿Continuar?", okBaja: "Empleado dado de baja.",
+            aux: [{ clave: "cargos", ruta: "/cargos" }],
             vacio: "No hay empleados registrados.",
-            columnas: [{ key: "nombre" }, { key: "cargo" }, { key: "correo" }, { key: "telefono" }],
-            campos: function () {
-                return [
-                    { key: "nombre", label: "Nombre completo", required: true },
-                    { key: "cargo", label: "Cargo", required: true },
-                    { key: "correo", label: "Correo", type: "email" },
-                    { key: "telefono", label: "Teléfono", type: "tel" }
-                ];
-            },
-            tituloNuevo: "Nuevo empleado",
-            exito: "Empleado registrado."
+            columnas: [
+                { key: "nombreCompleto" },
+                // Calcula el valor de la columna usando datos de apoyo (especialidades, cargos, médicos).
+                { calc: function (f, ctx) { return ctx.cargoNombre[f.idCargo] || String(f.idCargo || "—"); } },
+                { key: "correo" }, { key: "telefono" },
+                { key: "estado", tipo: "estado", porDefecto: "Activo" }
+            ],
+            // Campos del formulario de esta página.
+            campos: function (ctx, ed) { return APP.CAMPOS.empleados(ed); },
+            tituloNuevo: "Nuevo empleado", exito: "Empleado registrado."
         },
         facturacion: {
-            ruta: "/facturas",
-            singular: "factura",
-            aux: [{ clave: "pacientes", ruta: "/pacientes" }],
+            ruta: "/facturas", singular: "factura", archivo: "facturas", accion: "Anular",
+            confirmarTitulo: "Anular factura", confirmarTexto: "La factura quedará Anulada. ¿Continuar?", okBaja: "Factura anulada.",
             vacio: "No hay facturas registradas.",
             columnas: [
-                { key: "numero" },
-                { key: "paciente" },
-                { key: "concepto" },
-                { key: "monto", tipo: "dinero" },
+                { key: "numeroFactura" }, { key: "paciente" }, { key: "fecha", tipo: "fecha" },
+                { key: "total", tipo: "dinero" },
                 { key: "estado", tipo: "estado", porDefecto: "Pendiente" }
             ],
-            campos: function (ctx) {
-                return [
-                    { key: "paciente", label: "Paciente", required: true, sugerencias: nombres(ctx.pacientes) },
-                    { key: "concepto", label: "Concepto", required: true },
-                    { key: "monto", label: "Monto (USD)", type: "number", required: true },
-                    { key: "estado", label: "Estado", opciones: ["Pendiente", "Pagada", "Anulada"] }
-                ];
-            },
-            tituloNuevo: "Nueva factura",
-            exito: "Factura registrada."
+            // Campos del formulario de esta página.
+            campos: function (ctx, ed) { return APP.CAMPOS.facturas(ed); },
+            tituloNuevo: "Nueva factura", exito: "Factura registrada."
+        },
+        bitacora: {
+            ruta: "/bitacora?limite=500", soloLectura: true, archivo: "bitacora",
+            vacio: "Aún no hay actividad registrada.",
+            columnas: [
+                { key: "fecha", tipo: "fechahora" }, { key: "nombreUsuario" }, { key: "rol" },
+                { key: "accion" }, { key: "recurso" },
+                { key: "resultado" },
+                { key: "detalle" }
+            ]
         }
     };
 
-    function iniciarLista(def) {
-        var ctx = { medicos: [], pacientes: [], especialidad: {} };
+    // Arma una página de lista: carga datos, tabla, crear, editar y eliminar.
+    function iniciarPaginaDeLista(def) {
+        var ctx = { medicos: [], especialidades: [], cargos: [], espDeMedico: {}, espNombre: {}, cargoNombre: {} };
         var btnNuevo = document.getElementById("btnNuevo");
         var aux = def.aux || [];
+        var lectura = !!def.soloLectura;
 
-        var tabla = crearTabla({
+        var tabla = crearTablaDeRegistros({
             columnas: def.columnas,
             ctx: ctx,
             vacio: def.vacio,
-            grupoEstado: def.grupoEstado,
-            editar: editar,
-            recargar: recargar
+            editar: lectura ? null : abrirFormularioDeEdicion,
+            eliminar: lectura ? null : confirmarYEliminarRegistro,
+            accion: def.accion,
+            archivo: def.archivo,
+            recargar: recargarListaYCatalogos
         });
         if (!tabla) return;
 
-        function recargar() {
+        // Pide a la API la lista y los catálogos de apoyo, y repinta la tabla.
+        function recargarListaYCatalogos() {
             tabla.cargando();
-            var pedidos = [APP.api(def.ruta).then(lista)].concat(aux.map(function (a) { return cargar(a.ruta); }));
+            var pedidos = [APP.llamarApi(def.ruta).then(extraerLista)].concat(aux.map(function (a) { return cargarListaOpcional(a.ruta); }));
             Promise.all(pedidos).then(function (r) {
                 aux.forEach(function (a, i) { ctx[a.clave] = r[i + 1] || []; });
-                ctx.especialidad = {};
-                ctx.medicos.forEach(function (m) { ctx.especialidad[norm(m.nombre)] = m.especialidad; });
+                ctx.espNombre = {}; ctx.cargoNombre = {}; ctx.espDeMedico = {};
+                ctx.especialidades.forEach(function (e) { ctx.espNombre[e.id] = e.nombre; });
+                ctx.cargos.forEach(function (c) { ctx.cargoNombre[c.id] = c.nombre; });
+                ctx.medicos.forEach(function (m) { ctx.espDeMedico[m.idMedico] = ctx.espNombre[m.idEspecialidad]; });
                 tabla.poner(r[0]);
             }, function (err) { tabla.error(err); });
         }
 
-        function nuevo() {
-            abrirModal({
-                titulo: def.tituloNuevo,
-                campos: def.campos(ctx),
-                alGuardar: function (datos) {
-                    var cuerpo = Object.assign({}, def.extra ? def.extra() : {}, datos);
-                    return APP.api(def.ruta, { method: "POST", body: cuerpo }).then(function () {
-                        APP.toast(def.exito);
-                        recargar();
-                    });
-                }
+        // Abre el formulario para crear un registro nuevo con POST.
+        function abrirFormularioDeCreacion() {
+            APP.convertirCatalogosEnListas(def.campos(ctx, false)).then(function (campos) {
+                abrirModal({
+                    titulo: def.tituloNuevo,
+                    campos: campos,
+                    alGuardar: function (datos) {
+                        return APP.llamarApi(def.ruta, { method: "POST", body: datos }).then(function () {
+                            APP.mostrarAviso(def.exito);
+                            recargarListaYCatalogos();
+                        });
+                    }
+                });
             });
         }
 
-        function editar(fila) {
-            abrirModal({
-                titulo: "Editar " + def.singular,
-                guardar: "Guardar cambios",
-                campos: def.campos(ctx),
-                valores: fila,
-                enBlanco: null,
-                alGuardar: function (datos) {
-                    return APP.api(def.ruta + "/" + encodeURIComponent(fila.id), {
-                        method: "PUT",
-                        body: Object.assign({}, fila, datos)
-                    }).then(function () {
-                        APP.toast("Cambios guardados.");
-                        recargar();
-                    });
-                }
+        // Abre el formulario con los datos del registro y guarda con PUT.
+        function abrirFormularioDeEdicion(fila) {
+            APP.convertirCatalogosEnListas(def.campos(ctx, true)).then(function (campos) {
+                abrirModal({
+                    titulo: "Editar " + def.singular,
+                    guardar: "Guardar cambios",
+                    campos: campos,
+                    valores: fila,
+                    alGuardar: function (datos) {
+                        return APP.llamarApi(def.ruta + "/" + encodeURIComponent(fila.id), {
+                            method: "PUT",
+                            body: Object.assign({}, fila, datos)
+                        }).then(function () {
+                            APP.mostrarAviso("Cambios guardados.");
+                            recargarListaYCatalogos();
+                        });
+                    }
+                });
             });
         }
 
-        if (btnNuevo) btnNuevo.addEventListener("click", nuevo);
-        recargar();
+        // Pide confirmación y llama DELETE (cancela, anula o da de baja según el recurso).
+        function confirmarYEliminarRegistro(fila) {
+            APP.pedirConfirmacion(def.confirmarTitulo || "Eliminar " + def.singular,
+                def.confirmarTexto || "Esta acción no se puede deshacer. ¿Quieres eliminar este registro?").then(function (si) {
+                if (!si) return;
+                APP.llamarApi(def.ruta + "/" + encodeURIComponent(fila.id), { method: "DELETE" }).then(function () {
+                    APP.mostrarAviso(def.okBaja || "Registro eliminado.");
+                    recargarListaYCatalogos();
+                }, function (err) { APP.mostrarAviso(err.message || "No se pudo completar la acción.", true); });
+            });
+        }
+
+        if (btnNuevo) btnNuevo.addEventListener("click", abrirFormularioDeCreacion);
+        recargarListaYCatalogos();
     }
 
-    // ---------- Resumen ----------
-    function ponerTexto(id, v) {
+    // Escribe un texto en el elemento con ese id.
+    function escribirTextoPorId(id, v) {
         var e = document.getElementById(id);
         if (e) e.textContent = v;
     }
 
-    function graficoEstados(citas) {
+    // Dibuja la lista de citas por estado con su contador.
+    function dibujarGraficoDeEstados(citas) {
         var cont = document.getElementById("graficoEstadoCitas");
         if (!cont) return;
         cont.textContent = "";
-        if (!citas) { cont.appendChild(h("p", { class: "chart-vacio", text: "No se pudo cargar la información." })); return; }
-        if (!citas.length) { cont.appendChild(h("p", { class: "chart-vacio", text: "Aún no hay citas registradas." })); return; }
+        if (!citas) { cont.appendChild(crearElemento("p", { class: "chart-vacio", text: "No se pudo cargar la información." })); return; }
+        if (!citas.length) { cont.appendChild(crearElemento("p", { class: "chart-vacio", text: "Aún no hay citas registradas." })); return; }
 
-        var cuentas = { Confirmada: 0, Pendiente: 0, Cancelada: 0 };
-        citas.forEach(function (c) { cuentas[grupoCita(c.estado || "Programada")]++; });
-        cont.appendChild(h("ul", { class: "estado-lista" }, ["Confirmada", "Pendiente", "Cancelada"].map(function (g) {
-            return h("li", { class: "estado-item" }, [
-                h("span", { class: "badge badge-" + g.toLowerCase(), text: g }),
-                h("strong", { text: String(cuentas[g]) })
+        var cuentas = { "Programada": 0, "Atendida": 0, "Cancelada": 0, "No asistió": 0 };
+        citas.forEach(function (c) { var e = c.estado || "Programada"; if (cuentas[e] !== undefined) cuentas[e]++; });
+        cont.appendChild(crearElemento("ul", { class: "estado-lista" }, Object.keys(cuentas).map(function (g) {
+            return crearElemento("li", { class: "estado-item" }, [
+                crearElemento("span", { class: obtenerClasesDeEtiquetaEstado(g), text: g }),
+                crearElemento("strong", { text: String(cuentas[g]) })
             ]);
         })));
     }
 
-    function graficoMeses(citas) {
+    // Dibuja las barras de citas de los últimos meses.
+    function dibujarGraficoDeMeses(citas) {
         var cont = document.getElementById("graficoActividades");
         if (!cont) return;
         cont.textContent = "";
-        if (!citas) { cont.appendChild(h("p", { class: "chart-vacio", text: "No se pudo cargar la información." })); return; }
-        var conFecha = citas.filter(function (c) { return soloFecha(c.fecha); });
-        if (!conFecha.length) { cont.appendChild(h("p", { class: "chart-vacio", text: "Aún no hay actividad para mostrar." })); return; }
+        if (!citas) { cont.appendChild(crearElemento("p", { class: "chart-vacio", text: "No se pudo cargar la información." })); return; }
+        var conFecha = citas.filter(function (c) { return convertirTextoAFecha(c.fecha); });
+        if (!conFecha.length) { cont.appendChild(crearElemento("p", { class: "chart-vacio", text: "Aún no hay actividad para mostrar." })); return; }
 
         var meses = [];
         var hoy = new Date();
         for (var i = 5; i >= 0; i--) {
             var m = new Date(hoy.getFullYear(), hoy.getMonth() - i, 1);
-            meses.push({ clave: m.getFullYear() + "-" + pad(m.getMonth() + 1), etiqueta: m.toLocaleDateString("es-PA", { month: "short" }), n: 0 });
+            meses.push({ clave: m.getFullYear() + "-" + rellenarConCero(m.getMonth() + 1), etiqueta: m.toLocaleDateString("es-PA", { month: "short" }), n: 0 });
         }
         conFecha.forEach(function (c) {
             var clave = String(c.fecha).slice(0, 7);
             meses.forEach(function (m) { if (m.clave === clave) m.n++; });
         });
         var max = Math.max.apply(null, meses.map(function (m) { return m.n; })) || 1;
-        cont.appendChild(h("div", { class: "bars", role: "img", "aria-label": "Citas por mes" }, meses.map(function (m, idx) {
-            var barra = h("i", {});
+        cont.appendChild(crearElemento("div", { class: "bars", role: "img", "aria-label": "Citas por mes" }, meses.map(function (m, idx) {
+            var barra = crearElemento("i", {});
             barra.style.height = Math.max(4, Math.round((m.n / max) * 100)) + "%";
-            return h("div", { class: idx === meses.length - 1 ? "hi" : "" }, [h("span", { text: String(m.n) }), barra, h("span", { text: m.etiqueta })]);
+            return crearElemento("div", { class: idx === meses.length - 1 ? "hi" : "" }, [crearElemento("span", { text: String(m.n) }), barra, crearElemento("span", { text: m.etiqueta })]);
         })));
     }
 
-    function iniciarResumen() {
-        var tabla = crearTabla({
+    // Resumen del administrador: estadísticas, gráficos y citas de hoy.
+    function iniciarPaginaDeResumen() {
+        var tabla = crearTablaDeRegistros({
             columnas: [
                 { key: "hora", tipo: "hora" },
                 { key: "paciente" },
@@ -576,59 +431,62 @@
                 { key: "estado", tipo: "estado", porDefecto: "Programada" }
             ],
             vacio: "No hay citas programadas para hoy.",
-            grupoEstado: grupoCita,
-            recargar: recargar
+            recargar: recargarResumen
         });
         if (!tabla) return;
 
-        function recargar() {
+        // Pide los datos del resumen a la API y actualiza tarjetas y gráficos.
+        function recargarResumen() {
             tabla.cargando();
-            Promise.all([APP.api("/citas").then(lista), cargar("/pacientes"), cargar("/medicos")]).then(function (r) {
+            Promise.all([APP.llamarApi("/citas").then(extraerLista), cargarListaOpcional("/pacientes"), cargarListaOpcional("/medicos")]).then(function (r) {
                 var citas = r[0], pacientes = r[1], medicos = r[2];
-                var hoy = hoyISO();
+                var hoy = fechaDeHoyISO();
 
-                ponerTexto("statCitasHoy", String(citas.filter(function (c) { return fechaDe(c) === hoy; }).length));
-                ponerTexto("statPacientes", pacientes ? String(pacientes.length) : "--");
-                ponerTexto("statMedicos", medicos ? String(medicos.length) : "--");
-                ponerTexto("statCitasPendientes", String(citas.filter(function (c) { return grupoCita(c.estado || "Programada") === "Pendiente"; }).length));
+                escribirTextoPorId("statCitasHoy", String(citas.filter(function (c) { return obtenerFechaDeRegistro(c) === hoy; }).length));
+                escribirTextoPorId("statPacientes", pacientes ? String(pacientes.length) : "--");
+                escribirTextoPorId("statMedicos", medicos ? String(medicos.length) : "--");
+                escribirTextoPorId("statCitasPendientes", String(citas.filter(function (c) { return (c.estado || "Programada") === "Programada"; }).length));
 
-                graficoMeses(citas);
-                graficoEstados(citas);
+                dibujarGraficoDeMeses(citas);
+                dibujarGraficoDeEstados(citas);
 
-                tabla.poner(citas.filter(function (c) { return fechaDe(c) === hoy; }).sort(function (a, b) {
+                tabla.poner(citas.filter(function (c) { return obtenerFechaDeRegistro(c) === hoy; }).sort(function (a, b) {
                     return String(a.hora || "").localeCompare(String(b.hora || ""));
                 }));
             }, function (err) {
-                ["statCitasHoy", "statPacientes", "statMedicos", "statCitasPendientes"].forEach(function (id) { ponerTexto(id, "--"); });
-                graficoMeses(null);
-                graficoEstados(null);
+                ["statCitasHoy", "statPacientes", "statMedicos", "statCitasPendientes"].forEach(function (id) { escribirTextoPorId(id, "--"); });
+                dibujarGraficoDeMeses(null);
+                dibujarGraficoDeEstados(null);
                 tabla.error(err);
             });
         }
 
-        recargar();
+        recargarResumen();
     }
 
-    // ---------- Reportes ----------
-    function sumaMonto(facturas, re) {
+    // Suma el total de las facturas cuyo estado cumple la expresión dada.
+    function sumarTotalDeFacturas(facturas, re) {
         return facturas
             .filter(function (f) { return re.test(String(f.estado || "Pendiente")); })
-            .reduce(function (acc, f) { return acc + (Number(f.monto) || 0); }, 0);
+            .reduce(function (acc, f) { return acc + (Number(f.total) || 0); }, 0);
     }
 
-    function iniciarReportes() {
-        var tabla = crearTabla({
+    // Tabla de indicadores generales (pacientes, citas, facturas...).
+    function iniciarPaginaDeIndicadores() {
+        var tabla = crearTablaDeRegistros({
             columnas: [{ key: "indicador" }, { key: "total" }],
+            archivo: "indicadores",
             vacio: "No hay indicadores para mostrar.",
-            recargar: recargar
+            recargar: recargarIndicadores
         });
         if (!tabla) return;
 
-        function recargar() {
+        // Pide los datos a la API y calcula cada indicador.
+        function recargarIndicadores() {
             tabla.cargando();
             Promise.all([
-                cargar("/citas"), cargar("/pacientes"), cargar("/medicos"),
-                cargar("/empleados"), cargar("/consultas"), cargar("/facturas")
+                cargarListaOpcional("/citas"), cargarListaOpcional("/pacientes"), cargarListaOpcional("/medicos"),
+                cargarListaOpcional("/empleados"), cargarListaOpcional("/consultas"), cargarListaOpcional("/facturas")
             ]).then(function (r) {
                 var citas = r[0], pacientes = r[1], medicos = r[2], empleados = r[3], consultas = r[4], facturas = r[5];
 
@@ -639,40 +497,42 @@
                     return;
                 }
 
-                var hoy = hoyISO();
-                function total(arr) { return arr ? String(arr.length) : "—"; }
-                function citasGrupo(g) {
-                    return citas ? String(citas.filter(function (c) { return grupoCita(c.estado || "Programada") === g; }).length) : "—";
+                var hoy = fechaDeHoyISO();
+                // Devuelve la cantidad de registros de una lista (o "—" si no cargó).
+                function contarRegistros(arr) { return arr ? String(arr.length) : "—"; }
+                // Cuenta las citas que tienen el estado indicado.
+                function contarCitasPorEstado(g) {
+                    return citas ? String(citas.filter(function (c) { return (c.estado || "Programada") === g; }).length) : "—";
                 }
 
                 tabla.poner([
-                    { indicador: "Citas registradas", total: total(citas) },
-                    { indicador: "Citas de hoy", total: citas ? String(citas.filter(function (c) { return fechaDe(c) === hoy; }).length) : "—" },
-                    { indicador: "Citas pendientes", total: citasGrupo("Pendiente") },
-                    { indicador: "Citas confirmadas", total: citasGrupo("Confirmada") },
-                    { indicador: "Citas canceladas", total: citasGrupo("Cancelada") },
-                    { indicador: "Pacientes registrados", total: total(pacientes) },
-                    { indicador: "Médicos", total: total(medicos) },
-                    { indicador: "Empleados", total: total(empleados) },
-                    { indicador: "Consultas registradas", total: total(consultas) },
-                    { indicador: "Facturas emitidas", total: total(facturas) },
-                    { indicador: "Facturado (pagado)", total: facturas ? fmtDinero(sumaMonto(facturas, /^pagad/i)) : "—" },
-                    { indicador: "Por cobrar (pendiente)", total: facturas ? fmtDinero(sumaMonto(facturas, /^pendient/i)) : "—" }
+                    { indicador: "Citas registradas", total: contarRegistros(citas) },
+                    { indicador: "Citas de hoy", total: citas ? String(citas.filter(function (c) { return obtenerFechaDeRegistro(c) === hoy; }).length) : "—" },
+                    { indicador: "Citas programadas", total: contarCitasPorEstado("Programada") },
+                    { indicador: "Citas atendidas", total: contarCitasPorEstado("Atendida") },
+                    { indicador: "Citas canceladas", total: contarCitasPorEstado("Cancelada") },
+                    { indicador: "Citas con inasistencia", total: contarCitasPorEstado("No asistió") },
+                    { indicador: "Pacientes registrados", total: contarRegistros(pacientes) },
+                    { indicador: "Médicos", total: contarRegistros(medicos) },
+                    { indicador: "Empleados", total: contarRegistros(empleados) },
+                    { indicador: "Consultas registradas", total: contarRegistros(consultas) },
+                    { indicador: "Facturas emitidas", total: contarRegistros(facturas) },
+                    { indicador: "Facturado (pagado)", total: facturas ? formatearDinero(sumarTotalDeFacturas(facturas, /^pagad/i)) : "—" },
+                    { indicador: "Por cobrar (pendiente)", total: facturas ? formatearDinero(sumarTotalDeFacturas(facturas, /^pendient/i)) : "—" }
                 ]);
             });
         }
 
-        recargar();
+        recargarIndicadores();
     }
 
-    // ---------- arranque ----------
-    function arrancar() {
-        ponerFecha();
-        if (PAGINAS[pagina]) iniciarLista(PAGINAS[pagina]);
-        else if (pagina === "resumen") iniciarResumen();
-        else if (pagina === "reportes") iniciarReportes();
+    // Arranca la función que corresponde a la página abierta (según data-page).
+    function arrancarPortalDeAdministradores() {
+        mostrarFechaDeHoyEnCabecera();
+        if (PAGINAS[pagina]) iniciarPaginaDeLista(PAGINAS[pagina]);
+        else if (pagina === "resumen") iniciarPaginaDeResumen();
+        else if (pagina === "reportes") iniciarPaginaDeIndicadores();
     }
 
-    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", arrancar);
-    else arrancar();
-})();
+    arrancarPortalDeAdministradores();
+});

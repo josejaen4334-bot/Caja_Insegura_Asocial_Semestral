@@ -801,3 +801,188 @@ td .av {
         grid-template-columns: 1fr
     }
 }
+
+/* Estilos compartidos con el resto del sitio (campana, confirmación, botones pequeños, gráficas) */
+/* Sidebar */
+.sidebar {
+    background: var(--side);
+    border-right: 1px solid var(--line);
+    padding: 28px 16px 20px;
+    display: flex;
+    flex-direction: column;
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    overflow-y: auto
+}
+/* Contenido */
+.main {
+    padding: 32px 40px 48px;
+    min-width: 0
+}
+td .av+span {
+    vertical-align: middle
+}
+/* Formularios, gráficas y acceso */
+.stack {
+    display: flex;
+    flex-direction: column;
+    gap: 16px
+}
+.opt small,
+.muted {
+    color: var(--muted);
+    font-size: 13.5px;
+    font-weight: 400
+}
+.bars {
+    display: flex;
+    align-items: flex-end;
+    gap: 14px;
+    height: 200px
+}
+.bars div {
+    flex: 1;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--muted)
+}
+.bars i {
+    display: block;
+    width: 100%;
+    background: var(--tint);
+    border-radius: 8px 8px 0 0
+}
+.bars .hi i {
+    background: var(--green-2)
+}
+.vacio-ico {
+    width: 56px;
+    height: 56px;
+    border-radius: 16px;
+    background: var(--tint);
+    color: var(--green-2);
+    display: grid;
+    place-items: center;
+    margin-bottom: 10px
+}
+.vacio-ico .i {
+    width: 26px;
+    height: 26px
+}
+/* Ventanas, avisos, detalle e impresión */
+.btn.sec {
+    background: var(--surface);
+    color: var(--ink);
+    border: 1px solid var(--line)
+}
+.perfil {
+    display: flex;
+    align-items: center;
+    gap: 16px
+}
+.acciones {
+    display: flex;
+    align-items: center;
+    gap: 12px
+}
+/* Acciones de tabla (editar / eliminar) */
+.btn-mini {
+    height: 32px;
+    padding: 0 12px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--surface);
+    color: var(--ink);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer
+}
+.btn-mini:hover {
+    background: var(--tint-2)
+}
+.btn-mini.peligro,
+.btn.sec.peligro {
+    color: var(--off-t);
+    border-color: #ecc9c2
+}
+.btn-mini.peligro:hover,
+.btn.sec.peligro:hover {
+    background: var(--off)
+}
+td .acciones {
+    gap: 8px;
+    white-space: nowrap
+}
+input[aria-invalid="true"],
+select[aria-invalid="true"] {
+    border-color: var(--off-t) !important
+}
+.top-actions .notif-wrap {
+    display: inline-flex
+}
+/* Móvil: el menú lateral pasa a ser una franja horizontal deslizable */
+@media(max-width:820px) {
+    .sidebar {
+        flex-direction: row;
+        align-items: center;
+        gap: 6px;
+        padding: 10px 12px;
+        overflow-x: auto;
+        border-right: 0;
+        border-bottom: 1px solid var(--line)
+    }
+
+    .sidebar .brand {
+        margin: 0 8px 0 0;
+        flex: none
+    }
+
+    .sidebar .brand-text small,
+    .sidebar .role,
+    .sidebar .group,
+    .sidebar .help {
+        display: none
+    }
+
+    .sidebar nav {
+        flex-direction: row;
+        margin: 0;
+        gap: 4px
+    }
+
+    .sidebar .nav-item {
+        white-space: nowrap;
+        padding: 9px 12px
+    }
+
+    .sidebar .logout {
+        margin: 0;
+        white-space: nowrap
+    }
+
+    .top-actions .btn {
+        flex: 1;
+        justify-content: center
+    }
+
+    .toast {
+        left: 16px;
+        right: 16px
+    }
+
+    .datos {
+        grid-template-columns: 1fr;
+        gap: 4px
+    }
+
+    .datos dd {
+        margin-bottom: 10px
+    }
+}

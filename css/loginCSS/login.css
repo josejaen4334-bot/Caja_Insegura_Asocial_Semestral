@@ -118,4 +118,9 @@ label { font-size: 14px; font-weight: 600; }
   display: none;
 }
 
-.ayuda { margin: 0; text-align: center; font-size: 13px; line-height: 1.5; color: #DCEBEA; }
+.ayuda { margin: 0; text-align: center; font-size: 13px; line-height: 1.5; color: #DCEBEA; }
+.enlace-ayuda { color: #BFEDE8; font-weight: 600; text-decoration: underline; }
+.enlace-ayuda:hover { color: #FFFFFF; }
+.entrada[aria-invalid="true"] { border-bottom: 2px solid #FF9C8A; }
+.error[hidden], .alerta[hidden] { display: none; }
+@media (max-width: 420px) { .card { padding: 68px 24px 28px; } }

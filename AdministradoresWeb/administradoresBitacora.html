@@ -1,13 +1,17 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="es" data-roles="Admin">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Administradores | Clínica CIA</title>
+    <title>Bitácora - Clínica CIA</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="../css/medicosCSS/icons.css">
     <link rel="stylesheet" href="../css/adminstradoresCSS/style.css">
-    <script src="" defer></script>
+    <script src="../js/guard.js"></script>
+    <script src="../js/administradores.js" defer></script>
 </head>
-<body>
+<body data-page="bitacora">
     <aside class="barra-lateral">
         <div class="logo">
             <img id="logoClinica" src="../img/LOGO_SEMESTRAL.jpeg" alt="Logo de la clínica" width="48" height="48">
@@ -15,7 +19,7 @@
         </div>
         <nav class="menu" aria-label="Menú principal">
             <ul>
-                <li class="nav-item"><a href="administradores.html" class="activo">Resumen</a></li>
+                <li><a href="administradores.html">Resumen</a></li>
                 <li><a href="administradoresCitas.html">Citas</a></li>
                 <li><a href="administradoresPacientes.html">Pacientes</a></li>
                 <li><a href="administradoresMedicos.html">Médicos</a></li>
@@ -23,54 +27,53 @@
                 <li><a href="administradoresEmpleados.html">Empleados</a></li>
                 <li><a href="administradoresFacturacion.html">Facturación</a></li>
                 <li><a href="administradoresReportes.html">Reportes</a></li>
-                <li class="cerrar-sesion"><a href="../index.html">Cerrar sesión</a></li>
+                <li><a href="administradoresBitacora.html" class="activo" aria-current="page">Bitácora</a></li>
+                <li class="cerrar-sesion"><a href="../index.html" data-logout>Cerrar sesión</a></li>
             </ul>
         </nav>
     </aside>
 
     <main class="main-content">
         <nav class="breadcrumb" aria-label="Ruta de navegación">
-            <p>Administración / <span>Consultas</span></p>
+            <p>Administración / <span>Empleados</span></p>
         </nav>
 
         <header class="top">
             <div>
                 <time id="fechaActual" datetime="2026-12-05">SÁBADO, 5 DE DICIEMBRE DE 2026</time>
-                <h1 id="subtitulo">Resumen general</h1>
-                <p>Consulta los registros de consultas de Clínica CIA</p>
+                <h1 id="subtitulo">Bitácora</h1>
+                <p>Registro de accesos y operaciones realizados en el sistema</p>
             </div>
-            <button type="button" class="btn" id="btnNuevaCita">Nueva Consulta</button>
         </header>
 
         <section class="panel agenda-section">
             <div class="agenda-header">
-                <h2>Agenda de citas</h2>
+                <h2>Actividad del sistema</h2>
+                <p id="cantidadRegistradosAgenda"></p>
                 <div class="agenda-acciones">
                     <label class="search">
                         <span class="i i-search" aria-hidden="true"></span>
-                        <input type="search" placeholder="Buscar registros..." aria-label="Buscar" data-busqueda-global>
+                        <input type="search" placeholder="Buscar registros..." aria-label="Buscar">
                     </label>
-                    <select id="filtroEstado" class="select-estado" aria-label="Filtrar por estado">
-                        <option value="">Todos los estados</option>
-                        <option value="Confirmada">Confirmada</option>
-                        <option value="Pendiente">Pendiente</option>
-                        <option value="Cancelada">Cancelada</option>
-                    </select>
                 </div>
             </div>
             <div class="table-container">
                 <table>
                     <thead>
                         <tr>
-                            <th>Paciente</th>
-                            <th>Especialidad</th>
                             <th>Fecha</th>
-                            <th>Acciones</th>
+                            <th>Usuario</th>
+                            <th>Rol</th>
+                            <th>Acción</th>
+                            <th>Recurso</th>
+                            <th>Resultado (HTTP)</th>
+                            <th>Detalle</th>
                         </tr>
                     </thead>
                     <tbody id="tablaAgendaBody"></tbody>
                 </table>
             </div>
-        </section>  
+        </section>
     </main>
 </body>
+</html>

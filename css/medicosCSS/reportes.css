@@ -1,0 +1,35 @@
+/* Reportes exportables (compartido por el portal de médicos y el de administradores).
+   Usa las variables del portal de médicos y valores de respaldo para el de administradores. */
+.rep-panel { margin-top: 20px; background: var(--surface, #fff); border: 1px solid var(--line, #DCE8E6); border-radius: var(--r, 14px); padding: 22px; }
+.rep-panel > h2 { margin: 0 0 4px; font-size: 17px; }
+.rep-panel > p { margin: 0 0 16px; color: var(--muted, #5C7678); font-size: 14px; }
+.rep-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
+.rep-card { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; text-align: left; height: auto; padding: 14px 16px; border: 1px solid var(--line, #DCE8E6); border-radius: 12px; background: var(--surface, #fff); color: var(--ink, #0F2426); font: inherit; cursor: pointer; }
+.rep-card:hover { background: var(--tint-2, #F2F8F7); }
+.rep-card[aria-pressed="true"] { border-color: var(--green-2, #0B6B68); background: var(--tint, #DDF3F0); }
+.rep-card strong { font-size: 14.5px; }
+.rep-card span { font-size: 13px; color: var(--muted, #5C7678); font-weight: 400; }
+.rep-prev { margin-top: 18px; }
+.rep-prev-h { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
+.rep-prev-h h3 { margin: 0; font-size: 16px; }
+.rep-acc { display: flex; gap: 8px; flex-wrap: wrap; }
+.rep-acc button { height: 38px; padding: 0 16px; border-radius: 9px; border: 1px solid var(--green, #0B6B68); background: var(--green, #0B6B68); color: #fff; font: 600 13.5px inherit; font-family: inherit; cursor: pointer; }
+.rep-acc button.sec { background: #fff; color: var(--ink, #0F2426); border-color: var(--line, #D3E2E0); }
+.rep-tabla { overflow-x: auto; border: 1px solid var(--line, #DCE8E6); border-radius: 10px; }
+.rep-tabla table { min-width: 0; }
+.rep-msg { padding: 24px 12px; text-align: center; color: var(--muted, #5C7678); font-size: 14px; }
+
+@media print {
+  body.imprimiendo-reporte aside,
+  body.imprimiendo-reporte .sidebar,
+  body.imprimiendo-reporte header,
+  body.imprimiendo-reporte .breadcrumb,
+  body.imprimiendo-reporte .stats,
+  body.imprimiendo-reporte .agenda-section,
+  body.imprimiendo-reporte #grafica,
+  body.imprimiendo-reporte .rep-grid,
+  body.imprimiendo-reporte .rep-panel > h2,
+  body.imprimiendo-reporte .rep-panel > p,
+  body.imprimiendo-reporte .rep-acc { display: none !important; }
+  body.imprimiendo-reporte .rep-panel { border: 0; padding: 0; margin: 0; }
+}
