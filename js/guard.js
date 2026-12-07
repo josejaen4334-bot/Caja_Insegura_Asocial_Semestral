@@ -1,6 +1,15 @@
+<<<<<<< HEAD
 /* guard.js va en el <head> de las páginas protegidas, SIN defer: debe correr antes que el resto
  * para definir window.APP (llamarApi, mostrarAviso, pedirConfirmacion...) y mandar al login sin sesión.
  * El control de acceso real vive en la API; esto solo evita mostrar pantallas que no corresponden. */
+=======
+/* guard.js (en el <head> de todas las páginas protegidas, SIN defer):
+ *  - exige sesión (si no hay, vuelve al login) y valida <html data-roles="...">
+ *    (por defecto Admin,Medico). Un rol sin acceso va a SU propio inicio, no a una página inexistente.
+ *  - expone window.APP: api() con token, toast(), confirmar(), descargarCSV(), logout()
+ *    y las notificaciones (campana) que se calculan con datos reales de la API.
+ *  - El control de acceso real vive en la API; esto solo evita mostrar pantallas que no corresponden. */
+>>>>>>> 84d08aa923067abfa0dec6e387e150438164f16d
 (function () {
     "use strict";
 
@@ -15,7 +24,11 @@
     APP.HOMES = {
         Admin: "../AdministradoresWeb/administradores.html",
         Medico: "../medicosWeb/Resumen.html",
+<<<<<<< HEAD
         Paciente: "../Pacientes/Paciente.html"
+=======
+        Paciente: "../Pacientes/pacientesPortal.html"
+>>>>>>> 84d08aa923067abfa0dec6e387e150438164f16d
     };
     APP.HOME_URL = "Resumen.html";
 
@@ -23,6 +36,7 @@
     var CITAS = {
         Admin: "../AdministradoresWeb/administradoresCitas.html",
         Medico: "../medicosWeb/Citas.html",
+<<<<<<< HEAD
         Paciente: "../Pacientes/Paciente.html"
     };
 
@@ -47,12 +61,30 @@
         if (sesionActual && sesionActual.token) {
             try { fetch(APP.API_BASE + "/auth/logout", { method: "POST", headers: { Authorization: "Bearer " + sesionActual.token }, keepalive: true }); } catch (e) { /* sin red */ }
         }
+=======
+        Paciente: "../Pacientes/pacientesPortal.html"
+    };
+
+    function leer(clave) {
+        try { return localStorage.getItem(clave); } catch (e) { return null; }
+    }
+
+    APP.session = function () {
+        var token = leer("token");
+        var usuario = leer("usuario");
+        var rol = leer("rol");
+        return rol && (token || usuario) ? { token: token, usuario: usuario, rol: rol, nombre: leer("nombre") || usuario } : null;
+    };
+
+    APP.logout = function () {
+>>>>>>> 84d08aa923067abfa0dec6e387e150438164f16d
         try {
             ["token", "usuario", "rol", "nombre"].forEach(function (k) { localStorage.removeItem(k); });
         } catch (e) { /* sin almacenamiento */ }
         window.location.replace(APP.LOGIN_URL);
     };
 
+<<<<<<< HEAD
     // ---------- contrato con la API en C# ----------
     // La API usa ids (idPaciente, idMedico...) y fechaHora. Para que las pantallas trabajen cómodas,
     // las respuestas se normalizan (id, fecha, hora, nombreCompleto) y lo que se envía se adapta aquí.
@@ -124,6 +156,20 @@
             method: metodo,
             headers: headers,
             body: opciones.body !== undefined ? JSON.stringify(adaptarCuerpoParaApi(rec, metodo, opciones.body)) : undefined
+=======
+    // Llamadas a la API: agrega el token y devuelve el JSON (o null si no hay cuerpo).
+    APP.api = function (ruta, opciones) {
+        opciones = opciones || {};
+        var headers = { Accept: "application/json" };
+        var s = APP.session();
+        if (s && s.token) headers.Authorization = "Bearer " + s.token;
+        if (opciones.body !== undefined) headers["Content-Type"] = "application/json";
+
+        return fetch(APP.API_BASE + ruta, {
+            method: opciones.method || "GET",
+            headers: headers,
+            body: opciones.body !== undefined ? JSON.stringify(opciones.body) : undefined
+>>>>>>> 84d08aa923067abfa0dec6e387e150438164f16d
         }).then(
             function (res) {
                 return res.text().then(function (texto) {
@@ -131,7 +177,11 @@
                     try { data = texto ? JSON.parse(texto) : null; } catch (e) { data = null; }
 
                     if (res.status === 401) {
+<<<<<<< HEAD
                         APP.cerrarSesion();
+=======
+                        APP.logout();
+>>>>>>> 84d08aa923067abfa0dec6e387e150438164f16d
                         throw new Error("Tu sesión expiró. Inicia sesión de nuevo.");
                     }
                     if (!res.ok) {
@@ -142,7 +192,11 @@
                         err.status = res.status;
                         throw err;
                     }
+<<<<<<< HEAD
                     return normalizarRespuestaDeApi(rec, data);
+=======
+                    return data;
+>>>>>>> 84d08aa923067abfa0dec6e387e150438164f16d
                 });
             },
             function () {
@@ -179,8 +233,12 @@
     estilo.textContent = css;
     document.head.appendChild(estilo);
 
+<<<<<<< HEAD
     // Muestra un aviso temporal en pantalla (de error si el segundo parámetro es true).
     APP.mostrarAviso = function (texto, esError) {
+=======
+    APP.toast = function (texto, esError) {
+>>>>>>> 84d08aa923067abfa0dec6e387e150438164f16d
         var t = document.createElement("div");
         t.className = "toast" + (esError ? " error" : "");
         t.setAttribute("role", esError ? "alert" : "status");
@@ -189,8 +247,13 @@
         setTimeout(function () { t.remove(); }, 3800);
     };
 
+<<<<<<< HEAD
     // Abre una ventana de confirmación y devuelve una promesa con true o false.
     APP.pedirConfirmacion = function (titulo, texto, etiqueta) {
+=======
+    // Ventana de confirmación. Devuelve una promesa: true si el usuario acepta.
+    APP.confirmar = function (titulo, texto, etiqueta) {
+>>>>>>> 84d08aa923067abfa0dec6e387e150438164f16d
         return new Promise(function (resolve) {
             var previo = document.activeElement;
             var ok = document.createElement("button");
@@ -209,33 +272,56 @@
             fondo.setAttribute("aria-modal", "true"); fondo.setAttribute("aria-label", titulo);
             fondo.appendChild(caja);
 
+<<<<<<< HEAD
             // Cierra la ventana de confirmación y entrega la respuesta elegida.
             function cerrarVentanaDeConfirmacion(v) {
                 document.removeEventListener("keydown", cerrarConfirmacionConEscape);
+=======
+            function fin(v) {
+                document.removeEventListener("keydown", tecla);
+>>>>>>> 84d08aa923067abfa0dec6e387e150438164f16d
                 fondo.remove();
                 if (previo && previo.focus) previo.focus();
                 resolve(v);
             }
+<<<<<<< HEAD
             // Cancela la confirmación al pulsar Escape.
             function cerrarConfirmacionConEscape(e) { if (e.key === "Escape") cerrarVentanaDeConfirmacion(false); }
             ok.addEventListener("click", function () { cerrarVentanaDeConfirmacion(true); });
             no.addEventListener("click", function () { cerrarVentanaDeConfirmacion(false); });
             fondo.addEventListener("mousedown", function (e) { if (e.target === fondo) cerrarVentanaDeConfirmacion(false); });
             document.addEventListener("keydown", cerrarConfirmacionConEscape);
+=======
+            function tecla(e) { if (e.key === "Escape") fin(false); }
+            ok.addEventListener("click", function () { fin(true); });
+            no.addEventListener("click", function () { fin(false); });
+            fondo.addEventListener("mousedown", function (e) { if (e.target === fondo) fin(false); });
+            document.addEventListener("keydown", tecla);
+>>>>>>> 84d08aa923067abfa0dec6e387e150438164f16d
             document.body.appendChild(fondo);
             no.focus();
         });
     };
 
+<<<<<<< HEAD
     // Descarga un CSV con encabezados y filas (con BOM para Excel).
     APP.descargarArchivoCSV = function (nombre, encabezados, filas) {
         // Prepara una celda para CSV: comillas y neutraliza fórmulas de Excel.
         function escaparCeldaParaCSV(v) {
+=======
+    // Descarga un CSV (con BOM para que Excel respete las tildes). Neutraliza fórmulas (=, +, -, @).
+    APP.descargarCSV = function (nombre, encabezados, filas) {
+        function celda(v) {
+>>>>>>> 84d08aa923067abfa0dec6e387e150438164f16d
             var s = v == null ? "" : String(v);
             if (/^[=+\-@\t\r]/.test(s) && !/^-?\d+(\.\d+)?$/.test(s)) s = "'" + s;
             return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
         }
+<<<<<<< HEAD
         var lineas = [encabezados.map(escaparCeldaParaCSV).join(",")].concat(filas.map(function (f) { return f.map(escaparCeldaParaCSV).join(","); }));
+=======
+        var lineas = [encabezados.map(celda).join(",")].concat(filas.map(function (f) { return f.map(celda).join(","); }));
+>>>>>>> 84d08aa923067abfa0dec6e387e150438164f16d
         var blob = new Blob(["﻿" + lineas.join("\r\n")], { type: "text/csv;charset=utf-8" });
         var url = URL.createObjectURL(blob);
         var a = document.createElement("a");
@@ -244,6 +330,7 @@
         setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
     };
 
+<<<<<<< HEAD
     // Crea un elemento HTML con atributos e hijos usando solo textContent (sin innerHTML).
     APP.crearElemento = function (tag, props, hijos) {
         var n = document.createElement(tag);
@@ -362,20 +449,33 @@
     APP.validarCampoDeFormulario = function (c, v, editando) {
         var hoyIso = APP.fechaDeHoyISO();
         if (c.required && !v) return c.opciones ? "Seleccione «" + c.label + "»." : "Completa el campo «" + c.label + "».";
+=======
+    // Validación común de campos de formulario. Devuelve el mensaje de error o "" si es válido.
+    // c: { label, type, required, noFuturo, noPasado, min }  v: valor ya recortado  editando: true al editar.
+    APP.validarCampo = function (c, v, editando) {
+        var hoy = new Date();
+        var hoyIso = hoy.getFullYear() + "-" + (hoy.getMonth() + 1 < 10 ? "0" : "") + (hoy.getMonth() + 1) + "-" + (hoy.getDate() < 10 ? "0" : "") + hoy.getDate();
+        if (c.required && !v) return "Completa el campo «" + c.label + "».";
+>>>>>>> 84d08aa923067abfa0dec6e387e150438164f16d
         if (!v) return "";
         if (c.type === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) return "El correo no tiene un formato válido (ej. nombre@correo.com).";
         if (c.type === "tel" && !/^\+?[\d\s()-]{7,20}$/.test(v)) return "El teléfono solo puede llevar números, espacios, guiones y paréntesis (mínimo 7 dígitos).";
         if (c.type === "number") {
             var n = Number(v);
             if (!isFinite(n)) return "«" + c.label + "» debe ser un número.";
+<<<<<<< HEAD
             if (c.entero && !/^\d+$/.test(v)) return "«" + c.label + "» debe ser un número entero.";
             if (c.min !== undefined && n < c.min) return "«" + c.label + "» debe ser al menos " + c.min + ".";
+=======
+            if (c.min !== undefined && n < c.min) return "«" + c.label + "» debe ser mayor que " + c.min + ".";
+>>>>>>> 84d08aa923067abfa0dec6e387e150438164f16d
         }
         if (c.type === "date") {
             if (c.noFuturo && v > hoyIso) return "«" + c.label + "» no puede ser una fecha futura.";
             if (c.noPasado && !editando && v < hoyIso) return "«" + c.label + "» no puede ser una fecha pasada.";
         }
         if (c.key === "cedula" && !/^[A-Za-z0-9-]{5,20}$/.test(v)) return "La cédula solo admite letras, números y guiones (ej. 8-123-456).";
+<<<<<<< HEAD
         if (!c.opciones && c.type !== "date" && c.type !== "time" && c.type !== "number" && v.length > 120) return "«" + c.label + "» es demasiado largo (máximo 120 caracteres).";
         return "";
     };
@@ -574,10 +674,19 @@
 
     // Devuelve la lista de una respuesta de la API.
     function extraerLista(r) {
+=======
+        if (c.type !== "date" && c.type !== "time" && v.length > 120) return "«" + c.label + "» es demasiado largo (máximo 120 caracteres).";
+        return "";
+    };
+
+    // ---------- notificaciones (datos reales de la API) ----------
+    function lista(r) {
+>>>>>>> 84d08aa923067abfa0dec6e387e150438164f16d
         if (Array.isArray(r)) return r;
         if (r && typeof r === "object") return r.items || r.data || r.resultados || [];
         return [];
     }
+<<<<<<< HEAD
     // Pide una lista a la API; si falla devuelve null para que las alertas sigan funcionando.
     function pedirListaOpcionalALaApi(ruta) { return APP.llamarApi(ruta).then(extraerLista).catch(function () { return null; }); }
     // Agrega un cero a la izquierda a los números menores de 10.
@@ -594,10 +703,23 @@
         var pedidos = rol === "Paciente"
             ? [pedirListaOpcionalALaApi("/citas")]
             : [pedirListaOpcionalALaApi("/citas"), pedirListaOpcionalALaApi("/consultas"), pedirListaOpcionalALaApi("/expedientes"), rol === "Admin" ? pedirListaOpcionalALaApi("/facturas") : Promise.resolve(null)];
+=======
+    function pedir(ruta) { return APP.api(ruta).then(lista).catch(function () { return null; }); }
+    function pad(n) { return (n < 10 ? "0" : "") + n; }
+    function iso(d) { return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
+    function plural(n, uno, varios) { return n + " " + (n === 1 ? uno : varios); }
+    function norm(t) { return String(t == null ? "" : t).trim().toLowerCase(); }
+
+    APP.calcularAlertas = function (rol, nombre) {
+        var pedidos = rol === "Paciente"
+            ? [pedir("/citas")]
+            : [pedir("/citas"), pedir("/consultas"), pedir("/expedientes"), rol === "Admin" ? pedir("/facturas") : Promise.resolve(null)];
+>>>>>>> 84d08aa923067abfa0dec6e387e150438164f16d
 
         return Promise.all(pedidos).then(function (r) {
             var alertas = [];
             var citas = r[0] || [];
+<<<<<<< HEAD
             var hoy = convertirFechaAISO(new Date());
             var en3 = new Date(); en3.setDate(en3.getDate() + 3);
             var limite = convertirFechaAISO(en3);
@@ -623,20 +745,61 @@
 
             var expPend = (r[2] || []).filter(function (e) { return /^pendient/i.test(String(e.estado || "")); });
             if (expPend.length) alertas.push({ t: elegirSingularOPlural(expPend.length, "expediente pendiente", "expedientes pendientes"), d: "Requieren atención.", href: "../medicosWeb/Expedientes.html" });
+=======
+            var hoy = iso(new Date());
+            var en3 = new Date(); en3.setDate(en3.getDate() + 3);
+            var limite = iso(en3);
+            var enlaceCitas = CITAS[rol] || "#";
+
+            if (rol === "Paciente") {
+                var mias = citas.filter(function (c) { return norm(c.paciente) === norm(nombre); });
+                var proximas = mias.filter(function (c) {
+                    var f = String(c.fecha || "").slice(0, 10);
+                    return f >= hoy && f <= limite && !/^(cancelad|anulad)/i.test(String(c.estado || ""));
+                });
+                if (proximas.length) alertas.push({ t: plural(proximas.length, "cita próxima", "citas próximas"), d: "En los próximos 3 días. Llega 10 minutos antes.", href: enlaceCitas });
+                var pend = mias.filter(function (c) { return /^(pendient|programad)/i.test(String(c.estado || "Pendiente")); });
+                if (pend.length) alertas.push({ t: plural(pend.length, "solicitud pendiente", "solicitudes pendientes"), d: "La clínica aún debe confirmarlas.", href: enlaceCitas });
+                return alertas;
+            }
+
+            var deHoy = citas.filter(function (c) { return String(c.fecha || "").slice(0, 10) === hoy; });
+            if (deHoy.length) alertas.push({ t: plural(deHoy.length, "cita para hoy", "citas para hoy"), d: "Revisa la agenda del día.", href: enlaceCitas });
+
+            var sinConfirmar = citas.filter(function (c) {
+                return String(c.fecha || "").slice(0, 10) >= hoy && /^(pendient|programad)/i.test(String(c.estado || "Programada"));
+            });
+            if (sinConfirmar.length) alertas.push({ t: plural(sinConfirmar.length, "cita por confirmar", "citas por confirmar"), d: "Citas futuras que siguen pendientes.", href: enlaceCitas });
+
+            var espera = (r[1] || []).filter(function (c) { return /espera/i.test(String(c.estado || "En espera")); });
+            if (espera.length) alertas.push({ t: plural(espera.length, "paciente en espera", "pacientes en espera"), d: "Consultas sin iniciar.", href: rol === "Admin" ? "../AdministradoresWeb/administradoresConsultas.html" : "../medicosWeb/Consultas.html" });
+
+            var expPend = (r[2] || []).filter(function (e) { return /^pendient/i.test(String(e.estado || "")); });
+            if (expPend.length) alertas.push({ t: plural(expPend.length, "expediente pendiente", "expedientes pendientes"), d: "Requieren atención.", href: "../medicosWeb/Expedientes.html" });
+>>>>>>> 84d08aa923067abfa0dec6e387e150438164f16d
 
             if (r[3]) {
                 var porCobrar = r[3].filter(function (f) { return /^pendient/i.test(String(f.estado || "Pendiente")); });
                 if (porCobrar.length) {
+<<<<<<< HEAD
                     var total = porCobrar.reduce(function (a, f) { return a + (Number(f.total) || 0); }, 0);
                     alertas.push({ t: elegirSingularOPlural(porCobrar.length, "factura por cobrar", "facturas por cobrar"), d: "Total pendiente: $" + total.toFixed(2), href: "../AdministradoresWeb/administradoresFacturacion.html" });
+=======
+                    var total = porCobrar.reduce(function (a, f) { return a + (Number(f.monto) || 0); }, 0);
+                    alertas.push({ t: plural(porCobrar.length, "factura por cobrar", "facturas por cobrar"), d: "Total pendiente: $" + total.toFixed(2), href: "../AdministradoresWeb/administradoresFacturacion.html" });
+>>>>>>> 84d08aa923067abfa0dec6e387e150438164f16d
                 }
             }
             return alertas;
         });
     };
 
+<<<<<<< HEAD
     // Conecta el botón de la campana con su panel de alertas.
     function montarCampanaDeNotificaciones(boton, sesion) {
+=======
+    function montarCampana(boton, sesion) {
+>>>>>>> 84d08aa923067abfa0dec6e387e150438164f16d
         var badge = document.createElement("span");
         badge.className = "notif-badge";
         badge.hidden = true;
@@ -653,8 +816,12 @@
         var panel = null;
         var alertas = null;
 
+<<<<<<< HEAD
         // Dibuja las alertas dentro del panel (o "Todo en orden" si no hay).
         function pintarListaDeAlertas() {
+=======
+        function pintar() {
+>>>>>>> 84d08aa923067abfa0dec6e387e150438164f16d
             if (!panel) return;
             panel.textContent = "";
             var t = document.createElement("h3"); t.textContent = "Notificaciones";
@@ -677,6 +844,7 @@
             });
         }
 
+<<<<<<< HEAD
         // Recalcula las alertas y actualiza el panel y el contador.
         function actualizarAlertasDeLaCampana() {
             return APP.calcularAlertasDelUsuario(sesion.rol, sesion.nombre).then(function (a) {
@@ -702,12 +870,36 @@
 
         boton.addEventListener("click", function () {
             if (panel) { cerrarPanelDeAlertas(); return; }
+=======
+        function actualizar() {
+            return APP.calcularAlertas(sesion.rol, sesion.nombre).then(function (a) {
+                alertas = a;
+                badge.textContent = String(a.length);
+                badge.hidden = !a.length;
+                pintar();
+            });
+        }
+
+        function cerrar() {
+            if (!panel) return;
+            panel.remove(); panel = null;
+            boton.setAttribute("aria-expanded", "false");
+            document.removeEventListener("click", fuera, true);
+            document.removeEventListener("keydown", tecla);
+        }
+        function fuera(e) { if (!envoltura.contains(e.target)) cerrar(); }
+        function tecla(e) { if (e.key === "Escape") { cerrar(); boton.focus(); } }
+
+        boton.addEventListener("click", function () {
+            if (panel) { cerrar(); return; }
+>>>>>>> 84d08aa923067abfa0dec6e387e150438164f16d
             panel = document.createElement("div");
             panel.className = "notif-panel";
             panel.setAttribute("role", "region");
             panel.setAttribute("aria-label", "Notificaciones");
             envoltura.appendChild(panel);
             boton.setAttribute("aria-expanded", "true");
+<<<<<<< HEAD
             document.addEventListener("click", cerrarPanelAlHacerClicAfuera, true);
             document.addEventListener("keydown", cerrarPanelConEscape);
             pintarListaDeAlertas();
@@ -715,11 +907,24 @@
         });
 
         actualizarAlertasDeLaCampana();
+=======
+            document.addEventListener("click", fuera, true);
+            document.addEventListener("keydown", tecla);
+            pintar();
+            actualizar();
+        });
+
+        actualizar();
+>>>>>>> 84d08aa923067abfa0dec6e387e150438164f16d
     }
 
     // ---------- Control de acceso (antes de pintar la página) ----------
     var raiz = document.documentElement;
+<<<<<<< HEAD
     var sesion = APP.obtenerSesion();
+=======
+    var sesion = APP.session();
+>>>>>>> 84d08aa923067abfa0dec6e387e150438164f16d
     var permitidos = (raiz.getAttribute("data-roles") || "Admin,Medico").split(",").map(function (r) { return r.trim(); });
 
     raiz.style.visibility = "hidden";
@@ -736,7 +941,11 @@
 
     // Si se vuelve con "Atrás" tras cerrar sesión, la página en caché no debe mostrarse.
     window.addEventListener("pageshow", function (e) {
+<<<<<<< HEAD
         if (e.persisted && !APP.obtenerSesion()) window.location.replace(APP.LOGIN_URL);
+=======
+        if (e.persisted && !APP.session()) window.location.replace(APP.LOGIN_URL);
+>>>>>>> 84d08aa923067abfa0dec6e387e150438164f16d
     });
 
     document.addEventListener("DOMContentLoaded", function () {
@@ -773,7 +982,11 @@
         document.querySelectorAll("[data-logout]").forEach(function (a) {
             a.addEventListener("click", function (e) {
                 e.preventDefault();
+<<<<<<< HEAD
                 APP.cerrarSesion();
+=======
+                APP.logout();
+>>>>>>> 84d08aa923067abfa0dec6e387e150438164f16d
             });
         });
 
@@ -781,7 +994,11 @@
         document.querySelectorAll(".help a").forEach(function (a) {
             a.addEventListener("click", function (e) {
                 e.preventDefault();
+<<<<<<< HEAD
                 APP.mostrarAviso("Para ayuda, comunícate con el administrador de la clínica.");
+=======
+                APP.toast("Para ayuda, comunícate con el administrador de la clínica.");
+>>>>>>> 84d08aa923067abfa0dec6e387e150438164f16d
             });
         });
 
@@ -812,7 +1029,11 @@
                 campanas = document.querySelectorAll("[data-notificaciones]");
             }
         }
+<<<<<<< HEAD
         Array.prototype.forEach.call(campanas, function (b) { montarCampanaDeNotificaciones(b, sesion); });
+=======
+        Array.prototype.forEach.call(campanas, function (b) { montarCampana(b, sesion); });
+>>>>>>> 84d08aa923067abfa0dec6e387e150438164f16d
 
         raiz.style.visibility = "";
     });
