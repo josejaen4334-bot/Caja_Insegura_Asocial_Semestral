@@ -2,7 +2,7 @@ document.addEventListener("DOMContentLoaded", function () {
     const loginForm = document.getElementById("formLogin");
     const usuario = document.getElementById("usuario");
     const contrasena = document.getElementById("clave");
-    const rolSelec = document.getElementById("rol");
+    const rol = document.getElementById("rol");
     const btnIngresar = document.getElementById("btnIngresar");
     const mensaje = document.getElementById("mensaje");
     const errUsuario = document.getElementById("errUsuario");
@@ -68,7 +68,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
         const user = usuario.value.trim();
         const contra = contrasena.value;
-        const rol = rolSelec.value;
+        const Rol = rol.value;
 
         let valido = true;
 
@@ -93,33 +93,34 @@ document.addEventListener("DOMContentLoaded", function () {
         let redirigiendo = false;
 
         try {
-            const response = await fetch("/api/auth/login", {
+            const response = await fetch("https://localhost:7012/api/auth/login", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ usuario: user, contrasena: contra, rol: rol })
+                body: JSON.stringify({
+                    usuario: usuario.value.trim(),
+                    contrasena: contrasena.value,
+                    rol: Rol.value
+                })
             });
 
-            const data = await response.json().catch(function () {
-                return {};
-            });
+            const data = await response.json();
 
             if (!response.ok) {
-                throw new Error(
-                    data.mensaje || data.message || "El usuario, contraseña o rol son incorrectos."
-                );
+                alert(data.mensaje); // "Usuario, contraseña o rol incorrectos."
+                return;
             }
 
             const destino =
                 obtenerDestinoSeguro(data.redirectUrl || data.redictUrl) ||
-                obtenerDestinoSeguro(rutasPorRol[rol]);
+                obtenerDestinoSeguro(rutasPorRol[Rol]);
 
             if (!destino) {
-                throw new Error("El portal para el rol " + rol + " aún no está disponible.");
+                throw new Error("El portal para el rol " + Rol + " aún no está disponible.");
             }
 
             if (data.token) guardarValorLocal("token", data.token);
             guardarValorLocal("usuario", user);
-            guardarValorLocal("rol", rol);
+            guardarValorLocal("rol", Rol);
             guardarValorLocal("nombre", data.nombre || data.nombreCompleto || user);
 
             redirigiendo = true;

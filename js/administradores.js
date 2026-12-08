@@ -257,6 +257,8 @@ document.addEventListener("DOMContentLoaded", function () {
             ],
             // Campos del formulario de esta página.
             campos: function (ctx, ed) { return APP.CAMPOS.empleados(ed); },
+            // Rechaza correo o teléfono que ya tenga otro empleado.
+            validarDuplicados: true,
             tituloNuevo: "Nuevo empleado", exito: "Empleado registrado."
         },
         facturacion: {
@@ -317,6 +319,21 @@ document.addEventListener("DOMContentLoaded", function () {
             }, function (err) { tabla.error(err); });
         }
 
+        // Revisa que el correo y el teléfono no los tenga ya otro empleado (idActual = el que se edita).
+        function verificarCorreoYTelefonoUnicos(datos, idActual) {
+            if (!def.validarDuplicados) return Promise.resolve();
+            var correo = APP.normalizarTexto(datos.correo);
+            var telefono = String(datos.telefono || "").replace(/\D/g, "");
+            if (!correo && !telefono) return Promise.resolve();
+            return APP.llamarApi(def.ruta).then(extraerLista).then(function (lista) {
+                var otros = lista.filter(function (e) { return String(e.id) !== String(idActual); });
+                if (correo && otros.some(function (e) { return APP.normalizarTexto(e.correo) === correo; }))
+                    throw new Error("Ese correo ya está registrado en otro empleado.");
+                if (telefono && otros.some(function (e) { return String(e.telefono || "").replace(/\D/g, "") === telefono; }))
+                    throw new Error("Ese teléfono ya está registrado en otro empleado.");
+            });
+        }
+
         // Abre el formulario para crear un registro nuevo con POST.
         function abrirFormularioDeCreacion() {
             APP.convertirCatalogosEnListas(def.campos(ctx, false)).then(function (campos) {
@@ -324,7 +341,9 @@ document.addEventListener("DOMContentLoaded", function () {
                     titulo: def.tituloNuevo,
                     campos: campos,
                     alGuardar: function (datos) {
-                        return APP.llamarApi(def.ruta, { method: "POST", body: datos }).then(function () {
+                        return verificarCorreoYTelefonoUnicos(datos, null).then(function () {
+                            return APP.llamarApi(def.ruta, { method: "POST", body: datos });
+                        }).then(function () {
                             APP.mostrarAviso(def.exito);
                             recargarListaYCatalogos();
                         });
@@ -342,9 +361,11 @@ document.addEventListener("DOMContentLoaded", function () {
                     campos: campos,
                     valores: fila,
                     alGuardar: function (datos) {
-                        return APP.llamarApi(def.ruta + "/" + encodeURIComponent(fila.id), {
-                            method: "PUT",
-                            body: Object.assign({}, fila, datos)
+                        return verificarCorreoYTelefonoUnicos(datos, fila.id).then(function () {
+                            return APP.llamarApi(def.ruta + "/" + encodeURIComponent(fila.id), {
+                                method: "PUT",
+                                body: Object.assign({}, fila, datos)
+                            });
                         }).then(function () {
                             APP.mostrarAviso("Cambios guardados.");
                             recargarListaYCatalogos();
