@@ -18,5 +18,5 @@ Los nombres de los campos son **los mismos que devuelve la API** (camelCase): ve
 ## Archivos JS
 - `guard.js` sesión, roles, `APP.llamarApi`, avisos, confirmaciones, CSV, formularios y campana de alertas
 - `app.js` portal de médicos · `administradores.js` portal de administradores · `paciente.js` portal del paciente
-- `reportes.js` reportes exportables · `pacientes.js` página pública · `login.js` inicio de sesión
+- `reportes.js` reportes exportables · `login.js` inicio de sesión
 Todos (menos `guard.js`, que debe definir `APP` antes) empiezan con `document.addEventListener("DOMContentLoaded", ...)`.

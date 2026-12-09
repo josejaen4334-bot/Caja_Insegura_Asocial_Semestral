@@ -10,6 +10,10 @@ document.addEventListener("DOMContentLoaded", function () {
 
     if (!loginForm) return;
 
+    // Misma URL base de la API que APP.API_BASE en js/guard.js (el login no carga guard.js).
+    // Si el backend cambia de puerto o de ruta, actualizar ambos archivos.
+    const API_BASE = "/api";
+
     // Guarda un dato en localStorage sin fallar si el navegador lo bloquea.
     function guardarValorLocal(clave, valor) {
         try { localStorage.setItem(clave, valor); } catch (e) { /* sin almacenamiento */ }
@@ -93,20 +97,26 @@ document.addEventListener("DOMContentLoaded", function () {
         let redirigiendo = false;
 
         try {
-            const response = await fetch("https://localhost:7012/api/auth/login", {
+            const response = await fetch(API_BASE + "/auth/login", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
-                    usuario: usuario.value.trim(),
-                    contrasena: contrasena.value,
-                    rol: Rol.value
+                    usuario: user,
+                    contrasena: contra,
+                    rol: Rol
                 })
             });
 
-            const data = await response.json();
+            // Lee la respuesta sin fallar si el servidor no devuelve JSON (por ejemplo, una página de error).
+            const texto = await response.text();
+            let data = {};
+            try { data = texto ? JSON.parse(texto) : {}; } catch (e) { data = {}; }
 
             if (!response.ok) {
-                alert(data.mensaje); // "Usuario, contraseña o rol incorrectos."
+                mostrarMensajeDeAlerta(
+                    data.mensaje || data.message ||
+                    (response.status === 401 ? "Usuario, contraseña o rol incorrectos." : "No se pudo iniciar sesión. Intenta de nuevo.")
+                );
                 return;
             }
 
